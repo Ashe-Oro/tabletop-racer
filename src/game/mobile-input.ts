@@ -24,6 +24,36 @@ function screenTurn(screen: TiltScreen) {
   return angle === 180 || legacyAngle === 180 || type === 'portrait-secondary' ? 180 : 0
 }
 
+export interface GravityVector {
+  x: number | null
+  y: number | null
+  z: number | null
+}
+
+function edgeRoll(component: number) {
+  return Math.asin(clamp(component, -1, 1)) * 180 / Math.PI
+}
+
+// Positive roll means the screen's right edge is lower. At rest proper
+// acceleration points up, so project its opposite onto the screen-right axis.
+export function gravityRoll(screen: TiltScreen, { x, y, z }: GravityVector, screenRelative: boolean, sign: number) {
+  if (x == null || y == null || z == null) return null
+  const length = Math.hypot(x, y, z)
+  if (!Number.isFinite(length) || length === 0) return null
+  const turn = screenTurn(screen)
+  let axis = 'x'
+  let horizontal = x
+  let polarity = -sign
+  if (!screenRelative) {
+    if (turn === 90 || turn === 270 || turn === 'landscape') {
+      axis = 'y'
+      horizontal = y
+      if (turn !== 270) polarity = sign
+    } else if (turn === 180) polarity = sign
+  }
+  return { roll: edgeRoll(polarity * horizontal / length), axis: (polarity > 0 ? '+' : '-') + axis, turn }
+}
+
 type TiltAxis = '+beta' | '-beta' | '+gamma' | '-gamma'
 
 export class TiltMapping {
@@ -63,8 +93,8 @@ export class TiltMapping {
     this.axis = axis
     this.turn = turn
     this.pitchCosine = pitchCosine
-    const roll = Math.asin(component) / rad
-    return { roll: axis.startsWith('-') ? -roll : roll, axis, changed }
+    const roll = edgeRoll(component)
+    return { roll: axis.startsWith('-') ? -roll : roll, axis, changed, turn }
   }
 }
 
@@ -82,6 +112,8 @@ export class MobileInput {
   roll = 0
   neutral = 0
   steer = 0
+  target = 0
+  lastControls: Controls = { steer: 0, throttle: 0, handbrake: false }
   sensitivity: Sensitivity = 'normal'
   fallback = false
 
@@ -93,7 +125,12 @@ export class MobileInput {
   }
 
   release(id: number) { this.pointers.delete(id) }
-  clear() { this.pointers.clear(); this.itemPending = false; this.steer = 0 }
+  clear() {
+    this.pointers.clear()
+    this.itemPending = false
+    this.target = this.steer = 0
+    this.lastControls = { steer: 0, throttle: 0, handbrake: false }
+  }
   held(thumb: Thumb) { return [...this.pointers.values()].includes(thumb) }
 
   takeItem() {
@@ -118,13 +155,13 @@ export class MobileInput {
   resetDriveSource() { this.driveSource = undefined }
 
   controls(dt: number, keyboard: Controls = { steer: 0, throttle: 0, handbrake: false }, drivingKeyHeld = false): Controls {
-    const target = this.fallback ? Number(this.held('right')) - Number(this.held('left'))
+    this.target = this.fallback ? Number(this.held('right')) - Number(this.held('left'))
       : tiltTarget(this.roll, this.neutral, this.sensitivity)
-    this.steer += (target - this.steer) * -Math.expm1(-dt / 0.06)
+    this.steer += (this.target - this.steer) * -Math.expm1(-dt / 0.06)
     const gas = this.held('gas')
-    if (drivingKeyHeld) return keyboard
-    if (gas) this.driveSource = 'gas'
-    if (this.driveSource === 'keyboard') return keyboard
-    return { steer: this.steer, throttle: Number(gas), regen: this.driveSource === 'gas' && !gas, handbrake: false }
+    if (gas && !drivingKeyHeld) this.driveSource = 'gas'
+    this.lastControls = drivingKeyHeld || this.driveSource === 'keyboard' ? keyboard
+      : { steer: this.steer, throttle: Number(gas), regen: this.driveSource === 'gas' && !gas, handbrake: false }
+    return this.lastControls
   }
 }

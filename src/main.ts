@@ -313,6 +313,7 @@ async function start() {
   })
   window.addEventListener('keyup', event => keys.delete(event.code))
   window.addEventListener('blur', () => keys.clear())
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear() })
   element('restart').addEventListener('click', restart)
   element('race-again').addEventListener('click', restart)
 
@@ -322,7 +323,7 @@ async function start() {
   Object.defineProperty(window, '__RACER_STATE__', {
     enumerable: true,
     get: (): RacerState => Object.freeze({
-      mobileSteer: mobile?.input.steer ?? null, ...snapshot(player, items), trackId: definition.id, routeLength: track.length, distance: player.distance, scale: scene.scale, itemsEnabled: items !== null,
+      mobileSteer: mobile?.input.lastControls.steer ?? null, ...snapshot(player, items), trackId: definition.id, routeLength: track.length, distance: player.distance, scale: scene.scale, itemsEnabled: items !== null,
       pickups: items?.availableSpots().length ?? 0, bullets: items?.bullets.length ?? 0,
       hazards: Object.freeze(items?.hazards.map(({ kind, x, y }) => ({ kind, x, y })) ?? []), overview, mode, autopilot, playerSpeedScale,
       countdown: countdown(), position: position(),

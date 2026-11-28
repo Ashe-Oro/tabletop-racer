@@ -31,14 +31,15 @@ export class MobileUI {
   private started = false
   private portrait = false
   private menuOpen = false
-  private readonly sensor = new TiltSensor(this.input, message => {
-    this.arrows.hidden = message === null
-    this.toast.hidden = message === null
-    this.toast.textContent = message
-  })
+  private readonly sensor: TiltSensor
   private readonly debug?: HTMLPreElement
 
   constructor(trackName: string, debugTilt: boolean) {
+    this.sensor = new TiltSensor(this.input, message => {
+      this.arrows.hidden = !this.input.fallback
+      this.toast.hidden = message === null
+      this.toast.textContent = message
+    }, debugTilt)
     document.body.classList.add('mobile-race')
     const meta = document.querySelector('meta[name=viewport]')
     meta?.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover')
@@ -79,7 +80,7 @@ export class MobileUI {
     hint.textContent = 'Tilt to steer · Hold gas to drive'
     this.panel.className = 'mobile-overlay'
     this.start.id = 'mobile-start'
-    const begin = () => { void this.begin() }
+    const begin = () => this.begin()
     this.start.addEventListener(window.PointerEvent ? 'pointerup' : 'touchend', begin)
     this.start.addEventListener('click', begin) // Keyboard and assistive activation.
     this.panel.append(name, hint, this.start)
@@ -108,6 +109,15 @@ export class MobileUI {
     garage.append(element('track-picker'), element('mode-race').closest('.pit-section')!,
       element('car-select').closest('.pit-section')!, element('overview'))
     setup.append(summary, garage)
+    if (document.fullscreenEnabled) {
+      const fullscreen = button('Full screen', async () => {
+        try {
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen()
+          await screen.orientation?.lock?.('landscape')
+        } catch { /* The rotate overlay also works in windowed and embedded contexts. */ }
+      })
+      garage.append(fullscreen)
+    }
     this.menu.append(setup, label, button('Re-centre tilt', () => {
       this.sensor.recenter()
       this.showMenu(false)
@@ -137,7 +147,7 @@ export class MobileUI {
     }
     window.addEventListener('resize', resize)
     resize()
-    document.addEventListener('visibilitychange', () => this.releaseAll())
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAll() })
     window.addEventListener('blur', () => this.releaseAll())
   }
 
@@ -156,19 +166,12 @@ export class MobileUI {
     else this.pause.focus()
   }
 
-  private async fullscreen() {
-    try { if (document.fullscreenEnabled) await document.documentElement.requestFullscreen?.() } catch { /* Embed policy or iOS. */ }
-    const orientation = screen.orientation as ScreenOrientation & { lock?(mode: string): Promise<void> }
-    try { await orientation?.lock?.('landscape') } catch { /* The rotate overlay handles this. */ }
-  }
-
-  private async begin() {
+  private begin() {
     if (this.start.disabled) return
     this.start.disabled = true
-    await this.sensor.start()
-    void this.fullscreen()
     this.started = true
     this.panel.hidden = true
+    this.sensor.start()
   }
 
   reset() {
