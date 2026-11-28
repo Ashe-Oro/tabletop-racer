@@ -5,11 +5,66 @@ export const tiltLocks = { low: 28, normal: 22, high: 16 } as const
 export type Sensitivity = keyof typeof tiltLocks
 export type Thumb = 'gas' | 'item' | 'left' | 'right'
 
-export function landscapeRoll(angle: number, beta: number | null, gamma: number | null) {
-  switch ((angle % 360 + 360) % 360) {
-    case 90: return beta
-    case 270: return beta === null ? null : -beta
-    default: return gamma
+export interface TiltScreen {
+  angle?: number
+  type?: string
+  legacyAngle?: number
+  landscape: boolean
+}
+
+function screenTurn(screen: TiltScreen) {
+  const { angle, legacyAngle, type, landscape } = screen
+  for (const value of [angle, legacyAngle]) {
+    if (value === 90 || value === -270) return 90
+    if (value === 270 || value === -90) return 270
+  }
+  if (type === 'landscape-primary') return 90
+  if (type === 'landscape-secondary') return 270
+  if (landscape) return 'landscape'
+  return angle === 180 || legacyAngle === 180 || type === 'portrait-secondary' ? 180 : 0
+}
+
+type TiltAxis = '+beta' | '-beta' | '+gamma' | '-gamma'
+
+export class TiltMapping {
+  private turn?: ReturnType<typeof screenTurn>
+  private axis: TiltAxis = '+gamma'
+  private pitchCosine = 1
+
+  read(screen: TiltScreen, beta: number | null, gamma: number | null, calibrating = false) {
+    if ((beta !== null && !Number.isFinite(beta)) || (gamma !== null && !Number.isFinite(gamma))) return null
+    const turn = screenTurn(screen)
+    const rotated = turn !== this.turn
+    const rad = Math.PI / 180
+    // Project gravity onto the device's right and bottom edges from the W3C Z-X-Y rotation.
+    // Taking the elevation of the edge also handles Euler angles wrapping near vertical.
+    const pitchCosine = beta !== null ? Math.cos(beta * rad) : rotated ? 1 : this.pitchCosine
+    const right = gamma === null ? null : pitchCosine * Math.sin(gamma * rad)
+    const bottom = beta === null ? null : Math.sin(beta * rad)
+    let axis = this.axis
+    if (rotated) {
+      if (turn === 0 || turn === 180) axis = turn === 0 ? '+gamma' : '-gamma'
+      else axis = turn === 270 ? '-beta' : '+beta'
+    }
+    if ((rotated || calibrating) && turn !== 0 && turn !== 180 && bottom !== null && right !== null) {
+      // At neutral the left and right screen edges are level. The downhill
+      // component identifies the coordinate convention when the phone is pitched.
+      const margin = Math.sin(12 * rad)
+      if (Math.abs(bottom) > Math.abs(right) + margin) axis = '+gamma'
+      else if (Math.abs(right) > Math.abs(bottom) + margin) {
+        // Without orientation metadata, the raised top edge identifies the turn.
+        axis = turn === 270 || (turn === 'landscape' && right > 0) ? '-beta' : '+beta'
+      }
+      // A flat pose offers no new evidence. Keep the last choice through sensor noise.
+    }
+    const component = axis.endsWith('beta') ? bottom : right
+    if (component === null) return null
+    const changed = rotated || axis !== this.axis
+    this.axis = axis
+    this.turn = turn
+    this.pitchCosine = pitchCosine
+    const roll = Math.asin(component) / rad
+    return { roll: axis.startsWith('-') ? -roll : roll, axis, changed }
   }
 }
 

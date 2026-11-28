@@ -1,11 +1,89 @@
 import { describe, expect, it } from 'vitest'
 import { Car } from './car'
-import { landscapeRoll, MobileInput, tiltTarget } from './mobile-input'
+import { MobileInput, TiltMapping, tiltTarget } from './mobile-input'
+import type { TiltScreen } from './mobile-input'
 
 describe('landscape steering', () => {
-  it.each([[90, 12], [270, -12], [-90, -12], [0, 8]])('maps screen angle %i to roll %i', (angle, roll) => {
-    expect(landscapeRoll(angle, 12, 8)).toBe(roll)
-    expect(landscapeRoll(angle, null, null)).toBeNull()
+  const landscapeCases: [string, Partial<TiltScreen>, number][] = [
+    ['screen angle 90', { angle: 90 }, 1],
+    ['screen angle 270', { angle: 270 }, -1],
+    ['legacy angle 90', { legacyAngle: 90 }, 1],
+    ['legacy angle -90', { legacyAngle: -90 }, -1],
+    ['legacy angle overriding a zero angle', { angle: 0, legacyAngle: -90 }, -1],
+    ['primary type with zero angle', { angle: 0, type: 'landscape-primary' }, 1],
+    ['secondary type with zero angle', { angle: 0, type: 'landscape-secondary' }, -1],
+    ['viewport with device top on the left', { angle: 0 }, 1],
+    ['viewport with device top on the right', { angle: 0 }, -1],
+  ]
+
+  it.each(landscapeCases)('steers toward the lowered edge using %s', (_, orientation, side) => {
+    const mapping = new TiltMapping()
+    const screen = { landscape: true, ...orientation }
+    // The top of the screen is raised 35°. With the device top on the left,
+    // raising the device top (positive beta) lowers the right of the screen.
+    const gamma = -35 * side
+    const neutral = mapping.read(screen, 0, gamma)!
+    for (const edge of [-1, 1]) {
+      const sample = mapping.read(screen, edge * 18 * side, gamma)!
+      expect(sample.changed).toBe(false)
+      expect(sample.roll).toBeCloseTo(edge * 18)
+      expect(Math.sign(tiltTarget(sample.roll, neutral.roll, 'normal'))).toBe(edge)
+    }
+  })
+
+  it.each([90, 270])('uses screen-relative readings at angle %i and keeps the axis locked while driving', angle => {
+    const mapping = new TiltMapping()
+    const screen = { landscape: true, angle }
+    const neutral = mapping.read(screen, 35, 0)!
+    for (const edge of [-1, 1]) {
+      const sample = mapping.read(screen, 12, edge * 30)!
+      expect(sample).toMatchObject({ axis: '+gamma', changed: false })
+      expect(Math.sign(tiltTarget(sample.roll, neutral.roll, 'normal'))).toBe(edge)
+    }
+  })
+
+  it.each([[0, 1], [180, -1]])('steers toward the lowered edge in portrait at %i°', (angle, side) => {
+    const mapping = new TiltMapping()
+    const screen = { landscape: false, angle }
+    const neutral = mapping.read(screen, side * 30, 0)!
+    for (const edge of [-1, 1]) {
+      const sample = mapping.read(screen, side * 30, side * edge * 20)!
+      expect(Math.sign(tiltTarget(sample.roll, neutral.roll, 'normal'))).toBe(edge)
+    }
+  })
+
+  it('keeps a calibrated axis through ambiguous near-flat countdown readings', () => {
+    const mapping = new TiltMapping()
+    const screen = { landscape: true, angle: 0 }
+    expect(mapping.read(screen, 0, 0.1, true)?.axis).toBe('+beta')
+    expect(mapping.read(screen, 0, 35, true)?.axis).toBe('-beta')
+    expect(mapping.read(screen, 0, -0.1, true)?.changed).toBe(false)
+    expect(mapping.read(screen, 35, 0, true)?.axis).toBe('+gamma')
+    expect(mapping.read(screen, 0, 0.1, true)?.changed).toBe(false)
+  })
+
+  it('uses partial samples when the selected steering component is available', () => {
+    const mapping = new TiltMapping()
+    const landscape = { landscape: true, angle: 270 }
+    expect(mapping.read(landscape, null, null)).toBeNull()
+    expect(mapping.read(landscape, 18, null)!.roll).toBeCloseTo(-18)
+    expect(mapping.read(landscape, null, 18)).toBeNull()
+    const portrait = { landscape: false, angle: 0 }
+    expect(mapping.read(portrait, 18, null)).toBeNull()
+    expect(mapping.read(portrait, null, -18)!.roll).toBeCloseTo(-18)
+    mapping.read(landscape, 35, 0)
+    const withPitch = mapping.read(landscape, 35, 20)!
+    expect(mapping.read(landscape, null, 20, true)).toEqual(withPitch)
+  })
+
+  it('reselects at calibration or rotation and ignores unusable samples', () => {
+    const mapping = new TiltMapping()
+    const primary = { landscape: true, angle: 90 }
+    expect(mapping.read(primary, null, 25)).toBeNull()
+    expect(mapping.read(primary, 20, NaN)).toBeNull()
+    expect(mapping.read(primary, 0, 0)).toMatchObject({ axis: '+beta', changed: true })
+    expect(mapping.read(primary, 35, 0, true)).toMatchObject({ axis: '+gamma', changed: true })
+    expect(mapping.read({ ...primary, angle: 270 }, 0, 35)).toMatchObject({ axis: '-beta', changed: true })
   })
 
   it('uses a symmetric 3° dead zone, calibrated neutral and a gentle curve up to full lock', () => {

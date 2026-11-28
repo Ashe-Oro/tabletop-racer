@@ -1,6 +1,7 @@
-import { landscapeRoll, MobileInput, tiltLocks } from '../game/mobile-input'
+import { MobileInput, tiltLocks } from '../game/mobile-input'
 import type { Sensitivity, Thumb } from '../game/mobile-input'
 import { element } from './hud'
+import { TiltSensor } from './tilt-sensor'
 import './mobile.css'
 
 export function touchEnabled(override: string | null) {
@@ -20,7 +21,7 @@ export class MobileUI {
   readonly input = new MobileInput()
   private readonly root = document.createElement('div')
   private readonly panel = document.createElement('section')
-  private readonly start = button('Tap to start', () => this.begin())
+  private readonly start = button('Tap to start')
   private readonly pause = button('Ⅱ', () => this.showMenu(true))
   private readonly menu = document.createElement('section')
   private readonly rotate = document.createElement('section')
@@ -29,11 +30,15 @@ export class MobileUI {
   private readonly item: HTMLButtonElement
   private started = false
   private portrait = false
-  private hasRoll = false
   private menuOpen = false
-  private lastAngle?: number
+  private readonly sensor = new TiltSensor(this.input, message => {
+    this.arrows.hidden = message === null
+    this.toast.hidden = message === null
+    this.toast.textContent = message
+  })
+  private readonly debug?: HTMLPreElement
 
-  constructor(trackName: string) {
+  constructor(trackName: string, debugTilt: boolean) {
     document.body.classList.add('mobile-race')
     const meta = document.querySelector('meta[name=viewport]')
     meta?.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover')
@@ -74,6 +79,9 @@ export class MobileUI {
     hint.textContent = 'Tilt to steer · Hold gas to drive'
     this.panel.className = 'mobile-overlay'
     this.start.id = 'mobile-start'
+    const begin = () => { void this.begin() }
+    this.start.addEventListener(window.PointerEvent ? 'pointerup' : 'touchend', begin)
+    this.start.addEventListener('click', begin) // Keyboard and assistive activation.
     this.panel.append(name, hint, this.start)
     this.menu.className = 'mobile-overlay'
     this.menu.hidden = true
@@ -101,7 +109,7 @@ export class MobileUI {
       element('car-select').closest('.pit-section')!, element('overview'))
     setup.append(summary, garage)
     this.menu.append(setup, label, button('Re-centre tilt', () => {
-      this.input.center()
+      this.sensor.recenter()
       this.showMenu(false)
     }), button('Resume race', () => this.showMenu(false)))
     this.rotate.id = 'rotate-phone'
@@ -115,6 +123,11 @@ export class MobileUI {
     this.toast.hidden = true
     this.root.append(thumb('gas', 'Gas'), this.item, this.arrows, this.toast, this.pause,
       this.panel, this.menu, this.rotate)
+    if (debugTilt) {
+      this.debug = document.createElement('pre')
+      this.debug.id = 'tilt-debug'
+      this.root.append(this.debug)
+    }
     document.body.append(element('map'), this.root)
     const resize = () => {
       const portrait = innerHeight > innerWidth
@@ -152,43 +165,31 @@ export class MobileUI {
   private async begin() {
     if (this.start.disabled) return
     this.start.disabled = true
-    const sensor = window.DeviceOrientationEvent as typeof DeviceOrientationEvent &
-      { requestPermission?: () => Promise<string> } | undefined
-    // Request permission directly in the tap, before fullscreen can consume activation.
-    let permission: Promise<string> | undefined
-    try { permission = sensor?.requestPermission?.() } catch { permission = Promise.resolve('denied') }
+    await this.sensor.start()
     void this.fullscreen()
-    const granted = !permission || await permission.catch(() => 'denied') === 'granted'
-    if (granted) {
-      window.addEventListener('deviceorientation', e => {
-        const angle = screen.orientation?.angle ?? (window as Window & { orientation?: number }).orientation ?? 0
-        const roll = landscapeRoll(angle, e.beta, e.gamma)
-        if (roll === null || !Number.isFinite(roll)) return
-        this.input.roll = roll
-        if (!this.hasRoll || angle !== this.lastAngle) this.input.center()
-        this.hasRoll = true
-        this.lastAngle = angle
-      })
-    }
-    const fallback = () => {
-      if (this.hasRoll) return
-      this.input.fallback = true
-      this.arrows.hidden = false
-      this.toast.textContent = 'Tilt unavailable: use the arrows'
-      this.toast.hidden = false
-      setTimeout(() => { this.toast.hidden = true }, 2600)
-    }
-    if (granted) setTimeout(fallback, 1000)
-    else fallback()
     this.started = true
     this.panel.hidden = true
   }
 
-  reset() { this.releaseAll(); this.input.resetDriveSource(); this.input.center() }
+  reset() {
+    this.releaseAll()
+    this.input.resetDriveSource()
+    this.sensor.calibrating = true
+    this.input.center()
+  }
+
+  finishCalibration() {
+    this.sensor.calibrating = false
+    this.input.center(true)
+  }
 
   draw(item: string | null, finished: boolean) {
     this.item.classList.toggle('empty', !item)
     this.item.setAttribute('aria-label', item ? 'Use ' + item : 'Item slot empty')
     this.root.classList.toggle('finished', finished)
+    if (this.debug) {
+      const text = this.sensor.debugText()
+      if (this.debug.textContent !== text) this.debug.textContent = text
+    }
   }
 }

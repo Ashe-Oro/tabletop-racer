@@ -141,7 +141,7 @@ async function start() {
   const playerSpeedScale = parseSpeedParam(params.get('speed'))
   const itemsParam = params.get('items') !== '0'
   const hud = new Hud(totalLaps, autopilot, track)
-  const mobile = touchEnabled(params.get('mobile')) ? new MobileUI(definition.name) : null
+  const mobile = touchEnabled(params.get('mobile')) ? new MobileUI(definition.name, params.get('debug') === 'tilt') : null
   element('version').textContent = buildVersion
   const recordKey = bestLapKey(definition.id)
   let bestLap: number | null = null
@@ -342,7 +342,7 @@ async function start() {
     } else {
       active ||= autopilot || controls.throttle !== 0
     }
-    if (active && !wasActive) mobile?.input.center(true)
+    if (active && !wasActive) mobile?.finishCalibration()
     if (!active) return
 
     const running = racers.filter(racer => !racer.race.finished)
