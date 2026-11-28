@@ -1,3 +1,5 @@
+import { aimSteering } from './aim'
+import type { AimContext } from './aim'
 import type { Controls } from './car'
 import { clamp } from './geometry'
 
@@ -115,6 +117,8 @@ export class MobileInput {
   steer = 0
   target = 0
   lastControls: Controls = { steer: 0, throttle: 0, handbrake: false }
+  mode: 'aim' | 'classic' = 'aim'
+  aim?: ReturnType<typeof aimSteering>
   sensitivity: Sensitivity = 'normal'
   fallback = false
 
@@ -129,6 +133,7 @@ export class MobileInput {
   clear() {
     this.pointers.clear()
     this.itemPending = false
+    this.aim = undefined
     this.target = this.steer = 0
     this.lastControls = { steer: 0, throttle: 0, handbrake: false }
   }
@@ -143,19 +148,22 @@ export class MobileInput {
   center(useCountdown = false) {
     if (useCountdown) return
     this.neutral = this.roll
+    this.aim = undefined
     this.target = this.steer = 0
   }
 
   useKeyboard() { this.driveSource = 'keyboard' }
   resetDriveSource() { this.driveSource = undefined }
 
-  controls(_dt: number, keyboard: Controls = { steer: 0, throttle: 0, handbrake: false }, drivingKeyHeld = false): Controls {
+  controls(context: AimContext, keyboard: Controls = { steer: 0, throttle: 0, handbrake: false }, drivingKeyHeld = false): Controls {
     this.target = this.fallback ? Number(this.held('right')) - Number(this.held('left'))
       : tiltTarget(this.roll, this.neutral, this.sensitivity)
-    this.steer = this.target
     const gas = this.held('gas')
     if (gas && !drivingKeyHeld) this.driveSource = 'gas'
-    this.lastControls = drivingKeyHeld || this.driveSource === 'keyboard' ? keyboard
+    const usingKeyboard = drivingKeyHeld || this.driveSource === 'keyboard'
+    this.aim = !usingKeyboard && !this.fallback ? aimSteering(this.target, context) : undefined
+    this.steer = this.mode === 'aim' && this.aim ? this.aim.steer : this.target
+    this.lastControls = usingKeyboard ? keyboard
       : { steer: this.steer, throttle: Number(gas), regen: this.driveSource === 'gas' && !gas, handbrake: false }
     return this.lastControls
   }

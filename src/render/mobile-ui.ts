@@ -17,6 +17,28 @@ function button(label: string, run?: () => void) {
   return el
 }
 
+function tiltSetting<Value extends string>(caption: string, storageKey: string, initial: Value,
+  options: [Value, string][], apply: (value: Value) => void) {
+  const label = document.createElement('label')
+  label.textContent = caption + ' '
+  const select = document.createElement('select')
+  select.setAttribute('aria-label', caption)
+  let selected = initial
+  try {
+    const saved = localStorage.getItem(storageKey)
+    selected = options.find(([value]) => value === saved)?.[0] ?? initial
+  } catch { /* Storage is optional in an embed. */ }
+  apply(selected)
+  for (const [value, text] of options)
+    select.add(new Option(text, value, false, value === selected))
+  select.onchange = () => {
+    apply(select.value as Value)
+    try { localStorage.setItem(storageKey, select.value) } catch { /* session only */ }
+  }
+  label.append(select)
+  return label
+}
+
 export class MobileUI {
   readonly input = new MobileInput()
   private readonly root = document.createElement('div')
@@ -84,23 +106,13 @@ export class MobileUI {
     this.start.addEventListener(window.PointerEvent ? 'pointerup' : 'touchend', begin)
     this.start.addEventListener('click', begin) // Keyboard and assistive activation.
     this.panel.append(name, hint, this.start)
-    this.menu.className = 'mobile-overlay'
+    this.menu.className = 'mobile-overlay mobile-menu'
     this.menu.hidden = true
-    const label = document.createElement('label')
-    label.textContent = 'Tilt sensitivity '
-    const select = document.createElement('select')
-    select.setAttribute('aria-label', 'Tilt sensitivity')
-    try {
-      const saved = localStorage.getItem('racer_tilt_sensitivity')
-      if (saved && Object.hasOwn(tiltLocks, saved)) this.input.sensitivity = saved as Sensitivity
-    } catch { /* Storage is optional in an embed. */ }
-    for (const key of Object.keys(tiltLocks))
-      select.add(new Option(key, key, false, key === this.input.sensitivity))
-    select.onchange = () => {
-      this.input.sensitivity = select.value as Sensitivity
-      try { localStorage.setItem('racer_tilt_sensitivity', select.value) } catch { /* session only */ }
-    }
-    label.append(select)
+    const steering = tiltSetting('Tilt steering', 'racer_tilt_mode', this.input.mode,
+      [['aim', 'Aim (default)'], ['classic', 'Classic']], value => { this.input.mode = value })
+    const sensitivity = tiltSetting('Tilt sensitivity', 'racer_tilt_sensitivity', this.input.sensitivity,
+      (Object.keys(tiltLocks) as Sensitivity[]).map(value => [value, value]),
+      value => { this.input.sensitivity = value })
     const setup = document.createElement('details')
     setup.className = 'mobile-setup'
     const summary = document.createElement('summary')
@@ -118,7 +130,7 @@ export class MobileUI {
       })
       garage.append(fullscreen)
     }
-    this.menu.append(setup, label, button('Re-centre tilt', () => {
+    this.menu.append(setup, steering, sensitivity, button('Re-centre tilt', () => {
       this.sensor.recenter()
       this.showMenu(false)
     }), button('Resume race', () => this.showMenu(false)))

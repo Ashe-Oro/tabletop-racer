@@ -4,6 +4,8 @@ import { MobileInput } from '../game/mobile-input'
 import { MobileUI } from './mobile-ui'
 import { TiltSensor } from './tilt-sensor'
 
+const aligned = { heading: 0, trackHeading: 0 }
+
 const android = 'Mozilla/5.0 (Linux; Android 16; Pixel 9a) AppleWebKit/537.36 Chrome/151.0.0.0 Mobile Safari/537.36'
 const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'
 type Vector = { x: number | null, y: number | null, z: number | null }
@@ -88,7 +90,7 @@ describe('phone tilt startup', () => {
     expect(requestPermission).toHaveBeenCalledOnce()
     emit(0, -35)
     emit(18, -35)
-    expect(input.controls(1).steer).toBeGreaterThan(0.5)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
     grant('granted')
     await vi.advanceTimersByTimeAsync(0)
     expect(sensor.debugText()).toMatch(/requestPermission: granted/i)
@@ -126,7 +128,7 @@ describe('phone tilt startup', () => {
       expect(remove.mock.invocationCallOrder[removed]).toBeLessThan(listen.mock.invocationCallOrder[added])
       emit(0, -35)
       emit(18, -35)
-      expect(input.controls(1).steer).toBeGreaterThan(0.5)
+      expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
       expect(sensor.debugText()).toContain('deviceorientation 3 (null 1)')
     },
   )
@@ -152,9 +154,9 @@ describe('phone tilt startup', () => {
     emit(6, -35)
     expect(status).toHaveBeenLastCalledWith(null)
     expect(input.fallback).toBe(false)
-    expect(input.controls(1).steer).toBeGreaterThan(0)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0)
     emit(-18, -35)
-    expect(input.controls(1).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     expect(sensor.debugText()).toMatch(/deviceorientation 3 \(null 1\)/i)
   })
 
@@ -200,7 +202,7 @@ describe('phone tilt startup', () => {
     expect(sensor.debugText()).not.toMatch(/requestPermission: denied/i)
     emit(0, -35)
     emit(18, -35)
-    expect(input.controls(1).steer).toBeGreaterThan(0.5)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
   })
 
   it('keeps racing, accepts readings and expires a permission request that never settles', async () => {
@@ -209,7 +211,7 @@ describe('phone tilt startup', () => {
     input.press(7, 'gas')
     emit(0, -35)
     emit(18, -35)
-    expect(input.controls(1)).toMatchObject({ throttle: 1, regen: false })
+    expect(input.controls(aligned)).toMatchObject({ throttle: 1, regen: false })
     expect(input.steer).toBeGreaterThan(0.5)
     await vi.advanceTimersByTimeAsync(1100)
     expect(sensor.debugText()).toMatch(/requestPermission: (timed out|timeout)/i)
@@ -226,7 +228,7 @@ it.each([
   emit(0, -35)
   emit(18, -35)
   expect(input.fallback).toBe(false)
-  expect(input.controls(1).steer).toBeGreaterThan(0.5)
+  expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
 })
 
 describe('steering sources', () => {
@@ -234,11 +236,11 @@ describe('steering sources', () => {
     const { sensor, input, emit } = phone()
     sensor.start()
     emit(-18, 0)
-    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     sensor.calibrating = false
     for (const pitch of [-35, 0, 35]) {
       emit(0, pitch)
-      expect(input.controls(1 / 120).steer).toBe(0)
+      expect(input.controls(aligned).steer).toBe(0)
     }
   })
 
@@ -248,10 +250,10 @@ describe('steering sources', () => {
     emit(0, 0)
     emit(40, -22)
     expect(input.neutral).toBe(0)
-    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     sensor.calibrating = false
     emit(40, 0)
-    expect(input.controls(1 / 120).steer).toBe(0)
+    expect(input.controls(aligned).steer).toBe(0)
   })
 
   it('keeps true level through first acquisition, a source handoff and a landscape flip', () => {
@@ -259,15 +261,15 @@ describe('steering sources', () => {
     sensor.start()
     emit(-18, -35)
     expect(input.neutral).toBe(0)
-    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     motion(deviceGravity(18, 90))
-    expect(input.controls(1 / 120).steer).toBeGreaterThan(0.5)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
     target.screen.orientation.angle = 270
     motion(deviceGravity(-18, 270))
     expect(input.neutral).toBe(0)
-    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     motion(deviceGravity(0, 270))
-    expect(input.controls(1 / 120).steer).toBe(0)
+    expect(input.controls(aligned).steer).toBe(0)
   })
 
   it.each([0, 8])('preserves a neutral of %i° through GO while the phone is tilted', neutral => {
@@ -278,9 +280,9 @@ describe('steering sources', () => {
     motion(deviceGravity(-18, 90))
     MobileUI.prototype.finishCalibration.call({ input, sensor })
     expect(input.neutral).toBeCloseTo(neutral)
-    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     motion(deviceGravity(neutral, 90))
-    expect(input.controls(1 / 120).steer).toBe(0)
+    expect(input.controls(aligned).steer).toBe(0)
   })
 
   it('immediately steers straight at the custom neutral set from the pause menu', () => {
@@ -292,9 +294,9 @@ describe('steering sources', () => {
     sensor.recenter()
     expect(input.neutral).toBeCloseTo(10)
     emit(-12, -35)
-    expect(input.controls(1).steer).toBeLessThan(-0.9)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.9)
     emit(10, -35)
-    expect(input.controls(1 / 120).steer).toBe(0)
+    expect(input.controls(aligned).steer).toBe(0)
   })
 
   it.each([
@@ -308,7 +310,7 @@ describe('steering sources', () => {
     for (const side of [-1, 1]) {
       motion(deviceGravity(side * 18, angle, sign))
       expect(input.roll).toBeCloseTo(side * 18)
-      expect(input.controls(1).steer * side).toBeGreaterThan(0.5)
+      expect(input.controls(aligned).steer * side).toBeGreaterThan(0.5)
     }
     expect(input.fallback).toBe(false)
     expect(sensor.debugText()).toMatch(/ACTIVE devicemotion/i)
@@ -325,7 +327,7 @@ describe('steering sources', () => {
     expect(input.fallback).toBe(true)
     motion(deviceGravity(0, 90))
     motion(deviceGravity(-18, 90))
-    expect(input.controls(1).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     expect(sensor.debugText()).toContain('deviceorientation 1 (null 1)')
     expect(sensor.debugText()).toContain('deviceorientationabsolute 1 (null 1)')
     expect(sensor.debugText()).toContain('devicemotion 4 (null 2)')
@@ -336,7 +338,7 @@ describe('steering sources', () => {
     sensor.start()
     emit(0, -35, 'deviceorientationabsolute')
     emit(18, -35, 'deviceorientationabsolute')
-    expect(input.controls(1).steer).toBeGreaterThan(0.5)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
     expect(sensor.debugText()).toMatch(/ACTIVE deviceorientationabsolute/i)
   })
 
@@ -348,21 +350,22 @@ describe('steering sources', () => {
     sensor.calibrating = false
     motion(deviceGravity(18, 90))
     emit(-18, -35)
-    expect(input.controls(1).steer).toBeGreaterThan(0.5)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
     for (let tick = 0; tick < 9; tick++) {
       await vi.advanceTimersByTimeAsync(100)
       emit(-18, -35)
     }
     expect(sensor.debugText()).toMatch(/ACTIVE deviceorientation\b/i)
-    expect(input.controls(1).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     await vi.advanceTimersByTimeAsync(1100)
     expect(input.fallback).toBe(true)
     expect(status).toHaveBeenLastCalledWith(expect.stringMatching(/arrows/i))
   })
 
-  it.each([-1, 1])('changes real car heading toward the lowered edge (%i) with gas held', side => {
+  it.each([-1, 1])('in Classic mode changes real car heading toward the lowered edge (%i) with gas held', side => {
     const { sensor, input, emit } = phone()
     const car = new Car()
+    input.mode = 'classic'
     const initialHeading = car.heading
     sensor.start()
     emit(0, -35)
@@ -370,7 +373,7 @@ describe('steering sources', () => {
     input.press(7, 'gas')
     for (let step = 0; step < 60; step++) {
       emit(side * 18, -35)
-      const controls = input.controls(1 / 120)
+      const controls = input.controls({ heading: car.heading, trackHeading: initialHeading })
       expect(controls).toMatchObject({ throttle: 1, regen: false })
       car.step(1 / 120, controls, [])
     }
@@ -379,7 +382,7 @@ describe('steering sources', () => {
     const heading = car.heading
     emit(0, -35)
     for (let step = 0; step < 30; step++) {
-      const controls = input.controls(1 / 120)
+      const controls = input.controls({ heading: car.heading, trackHeading: initialHeading })
       car.step(1 / 120, controls, [])
       expect(car.heading).toBe(heading)
       expect(controls).toMatchObject({ steer: 0, throttle: 1 })
@@ -405,7 +408,7 @@ describe('Generic Sensor API', () => {
     sensor.calibrating = false
     gravity.instances[0].read(deviceGravity(-18, 270))
     emit(-18, 35)
-    expect(input.controls(1).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     expect(sensor.debugText()).toMatch(/ACTIVE GravitySensor/i)
     expect(sensor.debugText()).toContain('sensor GravitySensor 3 (null 1)')
   })
@@ -425,7 +428,7 @@ describe('Generic Sensor API', () => {
     // Screen +X points to the right. Negative support acceleration X lowers that edge.
     reader.read({ x: -3, y: 0, z: 9 })
     expect(input.roll).toBeCloseTo(Math.atan2(3, 9) * 180 / Math.PI)
-    expect(input.controls(1).steer).toBeGreaterThan(0.5)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
     expect(sensor.debugText()).toMatch(/unsupported/i)
   })
 
@@ -439,7 +442,7 @@ describe('Generic Sensor API', () => {
     expect(input.fallback).toBe(true)
     emit(0, -35)
     emit(18, -35)
-    expect(input.controls(1).steer).toBeGreaterThan(0.5)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
     expect(status).toHaveBeenLastCalledWith(null)
   })
 
@@ -460,7 +463,7 @@ describe('Generic Sensor API', () => {
     reader.read({ x: -3, y: 0, z: 9 })
     // A late reading queued by the failed sensor must not preempt its replacement.
     gravity.instances[0].read(deviceGravity(-18, 90))
-    expect(input.controls(1).steer).toBeGreaterThan(0.5)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
     expect(sensor.debugText()).toMatch(/ACTIVE Accelerometer/i)
   })
 
@@ -474,10 +477,10 @@ describe('Generic Sensor API', () => {
     const [reader] = accel.instances
     reader.read({ x: 0, y: 0, z: 9.81 })
     reader.read({ x: -3, y: 0, z: 9 })
-    expect(input.controls(1).steer).toBeGreaterThan(0.5)
+    expect(input.controls(aligned).steer).toBeGreaterThan(0.5)
     expect(sensor.debugText()).toContain('ACTIVE Accelerometer')
     gravity.instances[0].read(deviceGravity(-18, 90))
-    expect(input.controls(1).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
     expect(sensor.debugText()).toContain('ACTIVE GravitySensor')
   })
 

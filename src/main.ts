@@ -1,4 +1,5 @@
 import './style.css'
+import type { aimSteering } from './game/aim'
 import { RivalController } from './game/ai'
 import { Car } from './game/car'
 import type { Controls } from './game/car'
@@ -48,6 +49,7 @@ function snapshot({ car, race, respawn }: Racer, items: ItemSystem | null) {
 }
 
 interface RacerState extends ReturnType<typeof snapshot> {
+  readonly mobileAim: Readonly<ReturnType<typeof aimSteering>> | null
   readonly mobileSteer: number | null
   readonly trackId: string
   readonly routeLength: number
@@ -323,6 +325,7 @@ async function start() {
   Object.defineProperty(window, '__RACER_STATE__', {
     enumerable: true,
     get: (): RacerState => Object.freeze({
+      mobileAim: mobile?.input.aim ? Object.freeze({ ...mobile.input.aim }) : null,
       mobileSteer: mobile?.input.lastControls.steer ?? null, ...snapshot(player, items), trackId: definition.id, routeLength: track.length, distance: player.distance, scale: scene.scale, itemsEnabled: items !== null,
       pickups: items?.availableSpots().length ?? 0, bullets: items?.bullets.length ?? 0,
       hazards: Object.freeze(items?.hazards.map(({ kind, x, y }) => ({ kind, x, y })) ?? []), overview, mode, autopilot, playerSpeedScale,
@@ -333,7 +336,11 @@ async function start() {
   })
 
   const pressed = (...codes: string[]) => Number(codes.some(code => keys.has(code)))
-  function step(controls: Controls) {
+  function step(keyboard: Controls) {
+    const controls = mobile && !mobile.paused
+      ? mobile.input.controls({ heading: player.car.heading, trackHeading: track.forwardHeading(player.car.position) },
+        keyboard, keys.size > 0)
+      : keyboard
     for (const { car } of racers) car.respawnBlink = Math.max(0, car.respawnBlink - stepSeconds)
     const wasActive = active
     if (mode === 'race') {
@@ -411,10 +418,9 @@ async function start() {
       steer: pressed('ArrowRight', 'KeyD') - pressed('ArrowLeft', 'KeyA'),
       handbrake: Boolean(pressed('Space', 'ShiftLeft', 'ShiftRight')),
     }
-    const controls = mobile && !mobile.paused ? mobile.input.controls(dt, keyboard, keys.size > 0) : keyboard
     if (mobile && !mobile.paused && mobile.input.takeItem() && active && !autopilot) useItem = true
     while (accumulator >= stepSeconds) {
-      step(controls)
+      step(keyboard)
       accumulator -= stepSeconds
     }
     scene.draw(racers, dt, overview, items)

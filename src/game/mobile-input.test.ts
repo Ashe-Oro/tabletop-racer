@@ -3,6 +3,8 @@ import { Car } from './car'
 import { MobileInput, TiltMapping, tiltTarget } from './mobile-input'
 import type { TiltScreen } from './mobile-input'
 
+const aligned = { heading: 0, trackHeading: 0 }
+
 describe('landscape steering', () => {
   const landscapeCases: [string, Partial<TiltScreen>, number][] = [
     ['screen angle 90', { angle: 90 }, 1],
@@ -96,18 +98,19 @@ describe('landscape steering', () => {
     expect(tiltTarget(22, 0, 'low')).toBeLessThan(1)
   })
 
-  it.each([0, -3, -1, 2, 3])('stops steering immediately on returning to %i°', roll => {
+  it.each([0, -3, -1, 2, 3])('in Classic mode stops steering immediately on returning to %i°', roll => {
     const input = new MobileInput()
+    input.mode = 'classic'
     expect(input.neutral).toBe(0)
     for (const side of [-1, 1]) {
       input.roll = side * 18
       const target = tiltTarget(input.roll, 0, 'normal')
       expect(target * side).toBeGreaterThan(0.5)
       for (let frame = 0; frame < 120; frame++) {
-        expect(input.controls(1 / 120).steer).toBe(target)
+        expect(input.controls(aligned).steer).toBe(target)
       }
       input.roll = roll
-      expect(input.controls(1 / 120).steer).toBe(0)
+      expect(input.controls(aligned).steer).toBe(0)
     }
   })
 
@@ -116,7 +119,7 @@ describe('landscape steering', () => {
     input.roll = -18
     input.center(true)
     expect(input.neutral).toBe(0)
-    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    expect(input.controls(aligned).steer).toBeLessThan(-0.5)
   })
 
   it('isolates gas, fallback steering and one-shot item pointers', () => {
@@ -128,14 +131,34 @@ describe('landscape steering', () => {
     expect(input.takeItem()).toBe(true)
     expect(input.takeItem()).toBe(false)
     input.release(9)
-    expect(input.controls(1)).toMatchObject({ throttle: 1, regen: false })
+    expect(input.controls(aligned)).toMatchObject({ throttle: 1, regen: false })
     expect(input.steer).toBeCloseTo(-1)
     input.release(7)
-    expect(input.controls(1)).toMatchObject({ throttle: 0, regen: true })
+    expect(input.controls(aligned)).toMatchObject({ throttle: 0, regen: true })
     expect(input.held('left')).toBe(true)
     input.press(12, 'gas')
     input.clear()
-    expect(input.controls(1)).toMatchObject({ throttle: 0, steer: 0, regen: true })
+    expect(input.controls(aligned)).toMatchObject({ throttle: 0, steer: 0, regen: true })
+  })
+
+  it('only corrects heading while tilt is driving in Aim mode', () => {
+    const input = new MobileInput()
+    const leftOfStraight = { heading: -Math.PI / 3, trackHeading: 0 }
+    expect(input.controls(leftOfStraight).steer).toBeGreaterThan(0.5)
+    input.mode = 'classic'
+    expect(input.controls(leftOfStraight).steer).toBe(0)
+    input.mode = 'aim'
+    input.fallback = true
+    expect(input.controls(leftOfStraight).steer).toBe(0)
+    input.press(2, 'left')
+    expect(input.controls(leftOfStraight).steer).toBe(-1)
+    input.fallback = false
+    input.useKeyboard()
+    const keyboard = { steer: -1, throttle: -1, handbrake: true }
+    expect(input.controls(leftOfStraight, keyboard, true)).toBe(keyboard)
+    expect(input.aim).toBeUndefined()
+    input.press(1, 'gas')
+    expect(input.controls(leftOfStraight).steer).toBeGreaterThan(0.5)
   })
 
   it('preserves keyboard throttle, steering and coast until gas takes over', () => {
@@ -143,21 +166,21 @@ describe('landscape steering', () => {
     const coast = { steer: 0, throttle: 0, handbrake: false }
     const drive = { ...coast, throttle: 1 }
     input.roll = 22
-    expect(input.controls(1).regen).toBeFalsy()
+    expect(input.controls(aligned).regen).toBeFalsy()
     input.useKeyboard()
-    expect(input.controls(1, drive, true)).toEqual(drive)
-    expect(input.controls(1, coast)).toEqual(coast)
+    expect(input.controls(aligned, drive, true)).toEqual(drive)
+    expect(input.controls(aligned, coast)).toEqual(coast)
     input.press(4, 'gas')
-    expect(input.controls(1).throttle).toBe(1)
+    expect(input.controls(aligned).throttle).toBe(1)
     input.release(4)
-    expect(input.controls(1).regen).toBe(true)
+    expect(input.controls(aligned).regen).toBe(true)
     input.useKeyboard()
-    expect(input.controls(1, coast, true)).toEqual(coast) // Opposing drive keys cancel.
-    expect(input.controls(1, coast)).toEqual(coast)
+    expect(input.controls(aligned, coast, true)).toEqual(coast) // Opposing drive keys cancel.
+    expect(input.controls(aligned, coast)).toEqual(coast)
     input.press(5, 'gas')
     input.release(5)
     input.resetDriveSource()
-    expect(input.controls(1).regen).toBeFalsy()
+    expect(input.controls(aligned).regen).toBeFalsy()
   })
 
   it('brings a moving car to rest under regen without crossing into reverse', () => {
@@ -167,9 +190,9 @@ describe('landscape steering', () => {
     const input = new MobileInput()
     input.press(7, 'gas')
     input.release(7)
-    for (let i = 0; i < 30; i++) car.step(1 / 120, input.controls(1 / 120), [])
+    for (let i = 0; i < 30; i++) car.step(1 / 120, input.controls(aligned), [])
     expect(car.speed).toBeCloseTo(200 - 685 * 0.55 / 4)
-    for (let i = 0; i < 120; i++) car.step(1 / 120, input.controls(1 / 120), [])
+    for (let i = 0; i < 120; i++) car.step(1 / 120, input.controls(aligned), [])
     expect(car.speed).toBe(0)
   })
 })
