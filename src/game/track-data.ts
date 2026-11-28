@@ -45,6 +45,7 @@ export interface ShortcutDefinition {
   skipsCheckpoints: number[]
   hazard: 'chicane' | 'slick'
   aiUse: number
+  aiPace?: number
   items: { t: number, lanes: number[] }[]
 }
 
@@ -154,6 +155,7 @@ export function validateTrack(id: string, value: unknown): TrackDefinition {
       assert(skipped.length && Array.isArray(skipsCheckpoints) && skipped.length === skipsCheckpoints.length &&
         skipped.every((n, i) => n === skipsCheckpoints[i]), 'shortcut checkpoints')
       assert(number(aiUse) && aiUse >= 0 && aiUse <= 1 && ['slick', 'chicane'].some(h => h === cut.hazard), 'shortcut hazard or AI')
+      assert(cut.aiPace === undefined || (positive(cut.aiPace) && cut.aiPace <= 1), 'shortcut AI pace')
       assert(Array.isArray(cut.items) && cut.items.every(r => object(r) && number(r.t) && r.t >= 0 && r.t <= 1 &&
         Array.isArray(r.lanes) && r.lanes.length && r.lanes.every(number)), 'shortcut pickups')
       const branch = new Shortcut(cut as unknown as ShortcutDefinition, lap)

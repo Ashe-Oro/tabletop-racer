@@ -50,12 +50,17 @@ export class RivalController {
     this.recoverySteer = 1
   }
 
-  private samplePath(distance: number, lane = 0) {
+  private sampleAhead(distance: number, ahead = 0, lane = 0) {
     const cut = this.branch
-    if (cut && distance >= cut.start && distance < cut.end) {
-      return cut.sample((distance - cut.start) / (cut.end - cut.start), lane)
+    if (cut && distance < cut.end && distance + ahead >= cut.start) {
+      // Lookahead and obstacle probes are in physical pixels even on a shorter branch.
+      const beforeFork = distance < cut.start
+      const along = beforeFork ? distance + ahead - cut.start
+        : cut.length * (distance - cut.start) / (cut.end - cut.start) + ahead
+      if (along < cut.length) return cut.sample(along / cut.length, lane)
+      return this.track.sampleRoute(cut.end + along - cut.length, lane)
     }
-    return this.track.sampleRoute(distance, lane)
+    return this.track.sampleRoute(distance + ahead, lane)
   }
 
   private planBranch(distance: number, lap: number, lead: number) {
@@ -83,7 +88,7 @@ export class RivalController {
     const moved = this.lastDistance === undefined ? 0
       : distance - this.lastDistance - Math.round((distance - this.lastDistance) / length) * length
     this.lastDistance = distance
-    const tangent = this.samplePath(distance)
+    const tangent = this.sampleAhead(distance)
     const side = dot(delta(car.position, tangent), { x: -tangent.forward.y, y: tangent.forward.x })
     const trackHeading = Math.atan2(tangent.forward.y, tangent.forward.x)
 
@@ -107,7 +112,7 @@ export class RivalController {
     if (paceScale > 1) car.setBoost(paceScale, 0.1)
 
     const speed = car.speed
-    const onBranch = this.branch && distance >= this.branch.start && distance < this.branch.end
+    const branch = this.branch
     const lookahead = 36 + speed * this.style.lookahead
     this.planTimer -= dt
     if (this.planTimer <= 0) {
@@ -116,17 +121,19 @@ export class RivalController {
     }
     this.lane += clamp(this.targetLane - this.lane, -175 * dt, 175 * dt)
 
-    const road = this.samplePath(distance + lookahead)
+    const road = this.sampleAhead(distance, lookahead)
     const margin = Math.max(0, road.halfWidth - car.radius - 10)
-    const target = this.samplePath(distance + lookahead, clamp(this.lane, -margin, margin))
+    const target = this.sampleAhead(distance, lookahead, clamp(this.lane, -margin, margin))
     const desired = Math.atan2(target.y - car.position.y, target.x - car.position.x)
     const error = angleBetween(desired, car.heading)
     let targetSpeed = this.style.pace * paceScale
-    if (onBranch) targetSpeed *= this.branch!.data.hazard === 'slick' ? 0.8 : 0.7
+    if (branch && distance >= branch.start && distance < branch.end) {
+      targetSpeed *= branch.data.aiPace ?? (branch.data.hazard === 'slick' ? 0.8 : 0.7)
+    }
     let previous = tangent.forward
     // Probe successive short arcs and leave braking distance for sharper turns.
     for (let ahead = 30; ahead <= 150; ahead += 30) {
-      const { forward } = this.samplePath(distance + ahead, this.lane)
+      const { forward } = this.sampleAhead(distance, ahead, this.lane)
       const turn = Math.acos(clamp(dot(forward, previous), -1, 1))
       const cornerSpeed = clamp(300 - turn * 630, 92, 300)
       targetSpeed = Math.min(targetSpeed, Math.sqrt(cornerSpeed ** 2 + 2 * 350 * (ahead - 30)))
@@ -145,7 +152,7 @@ export class RivalController {
 
   private chooseLane(car: Car, distance: number, side: number, solids: readonly Solid[], traffic: readonly Car[],
     pickups: readonly Point[]) {
-    const horizon = 85 + car.speed * 0.32
+    const horizon = 85 + car.speed * (this.branch ? 0.7 : 0.32)
     const nearbySolids = solids.filter(solid => {
       const reach = horizon + 95 + ('radius' in solid ? solid.radius : Math.hypot(solid.halfWidth, solid.halfLength))
       return Math.abs(solid.x - car.position.x) < reach && Math.abs(solid.y - car.position.y) < reach
@@ -157,12 +164,15 @@ export class RivalController {
     let bestLane = this.targetLane
     let bestCost = Infinity
     const preferred = this.branch ? 0 : this.style.lane
-    for (const lane of [this.targetLane, preferred, -79, -50, 0, 50, 79]) {
+    const branchMargin = this.branch ? this.branch.data.halfWidth - car.radius - 10 : 0
+    const lanes = this.branch ? [this.targetLane, 0, -branchMargin, branchMargin]
+      : [this.targetLane, preferred, -79, -50, 0, 50, 79]
+    for (const lane of lanes) {
       let cost = Math.abs(lane - preferred) * 0.12 + Math.abs(lane - this.targetLane) * 0.13
-      for (let ahead = 18; ahead <= horizon; ahead += 14) {
+      for (let ahead = this.branch ? 0 : 18; ahead <= horizon; ahead += 14) {
         const blend = clamp(ahead / (43 + car.speed * 0.19), 0, 1)
         const offset = side + (lane - side) * blend
-        const point = this.samplePath(distance + ahead, offset)
+        const point = this.sampleAhead(distance, ahead, offset)
         const probe = { ...point, radius: car.radius + 8 }
         cost += Math.max(0, Math.abs(offset) - point.halfWidth + probe.radius) * 2
         for (const solid of nearbySolids) {

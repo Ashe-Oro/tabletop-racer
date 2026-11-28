@@ -49,5 +49,6 @@ main road alone. Each branch is an open polyline with round joins.
 | `gate` | Midpoint checkpoint with world `x`, `y`, forward `rotation` in radians and lateral `halfWidth` in px. |
 | `skipsCheckpoints` | Ordered zero-based indices of all main checkpoints strictly between `from` and `to`. A local forward crossing of the branch gate grants the remaining indices only if the next expected checkpoint belongs to this list. |
 | `hazard` | Either `slick` or `chicane`. The actual surface or solid obstacles are defined in the usual gimmick and prop arrays. |
+| `aiPace` | Optional fraction of normal AI target speed while on the branch, in (0, 1]. Defaults to 0.70 for a chicane and 0.80 for a slick. Corner braking and obstacle avoidance still apply. |
 | `aiUse` | Chance from 0 through 1 that a rival chooses the branch on a lap. |
 | `items` | Rows of pickups with `t` in [0, 1], measured by distance along the open polyline, and `lanes` in lateral px. |

@@ -308,6 +308,7 @@ async function start() {
     if (!drivingKeys.has(event.code)) return
     if (event.code === 'Space' && !active && event.target instanceof HTMLButtonElement) return
     event.preventDefault()
+    mobile?.input.useKeyboard()
     keys.add(event.code)
   })
   window.addEventListener('keyup', event => keys.delete(event.code))
@@ -405,20 +406,13 @@ async function start() {
     const dt = Math.min(0.1, Math.max(0, (now - previous) / 1000))
     previous = now
     if (!mobile?.paused) accumulator += dt
-    const controls: Controls = {
+    const keyboard: Controls = {
       throttle: pressed('ArrowUp', 'KeyW') - pressed('ArrowDown', 'KeyS'),
       steer: pressed('ArrowRight', 'KeyD') - pressed('ArrowLeft', 'KeyA'),
       handbrake: Boolean(pressed('Space', 'ShiftLeft', 'ShiftRight')),
     }
-    if (mobile && !mobile.paused) {
-      const touch = mobile.input.controls(dt)
-      if (controls.steer === 0) controls.steer = touch.steer
-      if (controls.throttle === 0) {
-        controls.throttle = touch.throttle
-        controls.regen = touch.regen
-      }
-      if (mobile.input.takeItem() && active && !autopilot) useItem = true
-    }
+    const controls = mobile && !mobile.paused ? mobile.input.controls(dt, keyboard, keys.size > 0) : keyboard
+    if (mobile && !mobile.paused && mobile.input.takeItem() && active && !autopilot) useItem = true
     while (accumulator >= stepSeconds) {
       step(controls)
       accumulator -= stepSeconds

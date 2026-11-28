@@ -5,7 +5,7 @@ import './mobile.css'
 
 export function touchEnabled(override: string | null) {
   if (override === '0' || override === '1') return override === '1'
-  return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
+  return matchMedia('(pointer: coarse) and (hover: none)').matches
 }
 
 function button(label: string, run?: () => void) {
@@ -184,7 +184,7 @@ export class MobileUI {
     this.panel.hidden = true
   }
 
-  reset() { this.releaseAll(); this.input.center() }
+  reset() { this.releaseAll(); this.input.resetDriveSource(); this.input.center() }
 
   draw(item: string | null, finished: boolean) {
     this.item.classList.toggle('empty', !item)

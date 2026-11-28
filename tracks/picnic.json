@@ -418,8 +418,8 @@
     {"type": "plate", "x": 388, "y": 5206, "rotation": -0.99, "scale": 1.45, "solid": true},
     {"type": "fork", "x": 648, "y": 5143, "rotation": -1.07, "scale": 0.99, "solid": true},
     {"type": "watermelon", "x": 8452, "y": 5158, "rotation": -0.81, "scale": 1.23, "solid": true},
-    {"type": "salt_shaker", "x": 5402, "y": 2374, "rotation": 0, "scale": 2.2, "solid": true},
-    {"type": "salt_shaker", "x": 5633, "y": 1751, "rotation": 0, "scale": 2.2, "solid": true}
+    {"type": "salt_shaker", "x": 5395, "y": 2371, "rotation": 0, "scale": 2.2, "solid": true},
+    {"type": "salt_shaker", "x": 5640, "y": 1754, "rotation": 0, "scale": 2.2, "solid": true}
   ],
   "obstacles": [
     {"type": "ants", "from": 0.018, "to": 0.023, "count": 3, "lane": -194, "scale": 2, "walkDistance": 16},
@@ -438,6 +438,6 @@
     {"type": "boost", "at": 0.075, "length": 230, "lane": -38, "halfWidth": 30}
   ],
   "shortcuts": [
-    {"id": "crumb-cut", "name": "Crumb Cut", "from": 0.41843, "to": 0.54343, "halfWidth": 66, "points": [{"x": 5190, "y": 3200}, {"x": 5351, "y": 2589}, {"x": 5684, "y": 1536}, {"x": 5433, "y": 956}], "gate": {"x": 5518, "y": 2062, "rotation": -1.265, "halfWidth": 106}, "skipsCheckpoints": [10, 11, 12], "hazard": "chicane", "aiUse": 0.2, "items": [{"t": 0.5, "lanes": [0]}]}
+    {"id": "crumb-cut", "name": "Crumb Cut", "from": 0.41843, "to": 0.54343, "halfWidth": 66, "points": [{"x": 5190, "y": 3200}, {"x": 5351, "y": 2589}, {"x": 5684, "y": 1536}, {"x": 5433, "y": 956}], "gate": {"x": 5518, "y": 2062, "rotation": -1.265, "halfWidth": 106}, "skipsCheckpoints": [10, 11, 12], "hazard": "chicane", "aiUse": 0.2, "aiPace": 0.85, "items": [{"t": 0.5, "lanes": [0]}]}
   ]
 }

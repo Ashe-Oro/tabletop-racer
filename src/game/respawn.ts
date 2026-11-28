@@ -1,6 +1,5 @@
 import type { Car } from './car'
 import { CAR_LENGTH } from './cars'
-import type { Point } from './geometry'
 import type { Race } from './race'
 import { defaultTrack } from './track'
 import type { GameTrack } from './track'
@@ -34,7 +33,14 @@ export class Respawn {
     const credited = this.race.creditedShortcut
     const beforeRejoin = credited && (projection.distance < credited.end ||
       projection.error > this.track.definition.halfWidth ** 2)
-    const shortcut = projection.shortcut ?? (beforeRejoin ? credited : undefined)
+    const branch = projection.shortcut
+    const t = branch ? (projection.distance - branch.start) / (branch.end - branch.start) : 0
+    let shortcut = beforeRejoin ? credited : undefined
+    if (!shortcut && branch && t > 0.05 && t < 0.95 && projection.error <= branch.data.halfWidth ** 2) {
+      // Where the ribbons overlap, proximity alone cannot identify a main-road driver's route.
+      const main = this.track.projectMain(this.car.position)
+      if (main.error > this.track.sampleRoute(main.distance).halfWidth ** 2) shortcut = branch
+    }
     if (shortcut && this.race.checkpoint >= shortcut.data.skipsCheckpoints[0] - 1 &&
         this.race.checkpoint <= shortcut.data.skipsCheckpoints.at(-1)!) {
       const resetDistance = Math.max(0, shortcut.start - (this.track.definition.respawnDistance ?? MAX_ROUTE_DISTANCE))

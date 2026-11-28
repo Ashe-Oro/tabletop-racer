@@ -1,3 +1,4 @@
+import type { Controls } from './car'
 import { clamp } from './geometry'
 
 export const tiltLocks = { low: 28, normal: 22, high: 16 } as const
@@ -21,6 +22,7 @@ export function tiltTarget(roll: number, neutral: number, sensitivity: Sensitivi
 export class MobileInput {
   private readonly pointers = new Map<number, Thumb>()
   private calibration: { time: number, roll: number }[] = []
+  private driveSource?: 'keyboard' | 'gas'
   private itemPending = false
   roll = 0
   neutral = 0
@@ -31,6 +33,7 @@ export class MobileInput {
   press(id: number, thumb: Thumb) {
     if (this.pointers.has(id)) return
     this.pointers.set(id, thumb)
+    if (thumb === 'gas') this.driveSource = 'gas'
     if (thumb === 'item') this.itemPending = true
   }
 
@@ -56,11 +59,17 @@ export class MobileInput {
     this.steer = 0
   }
 
-  controls(dt: number) {
+  useKeyboard() { this.driveSource = 'keyboard' }
+  resetDriveSource() { this.driveSource = undefined }
+
+  controls(dt: number, keyboard: Controls = { steer: 0, throttle: 0, handbrake: false }, drivingKeyHeld = false): Controls {
     const target = this.fallback ? Number(this.held('right')) - Number(this.held('left'))
       : tiltTarget(this.roll, this.neutral, this.sensitivity)
     this.steer += (target - this.steer) * -Math.expm1(-dt / 0.06)
     const gas = this.held('gas')
-    return { steer: this.steer, throttle: Number(gas), regen: !gas, handbrake: false }
+    if (drivingKeyHeld) return keyboard
+    if (gas) this.driveSource = 'gas'
+    if (this.driveSource === 'keyboard') return keyboard
+    return { steer: this.steer, throttle: Number(gas), regen: this.driveSource === 'gas' && !gas, handbrake: false }
   }
 }

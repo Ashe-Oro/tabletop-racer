@@ -88,6 +88,46 @@ describe.each(trackDefinitions)('$name shortcut', definition => {
     expect(race.checkpoint).toBeLessThan(skipped[0])
   })
 
+  it('keeps a main-road driver at the last gate when resetting beside the rejoin', () => {
+    const car = new Car(undefined, track)
+    const race = new Race(track.gates, null, 1, track.shortcuts)
+    const last = skipped.at(-1)!
+    race.checkpoint = last
+    car.position = cut.sample(0.99)
+    expect(track.projectMain(car.position).error).toBeLessThan(definition.halfWidth ** 2)
+    expect(track.project(car.position).shortcut).toBe(cut)
+    new Respawn(car, race, track).toGate([])
+    expect(race.checkpoint).toBe(last)
+    expect(car.position).toEqual({ x: track.gates[last].x, y: track.gates[last].y })
+  })
+
+  it('keeps the last gate when an uncredited car is outside the branch corridor', () => {
+    const car = new Car(undefined, track)
+    const race = new Race(track.gates, null, 1, track.shortcuts)
+    race.checkpoint = skipped[0]
+    car.position = cut.sample(0.5, cut.data.halfWidth + 8)
+    const projection = track.project(car.position)
+    expect(projection.shortcut).toBe(cut)
+    expect(projection.error).toBeGreaterThan(cut.data.halfWidth ** 2)
+    new Respawn(car, race, track).toGate([])
+    expect(race.checkpoint).toBe(skipped[0])
+  })
+
+  it('ramps the off-road speed cap down across 48 px and restores it on either road', () => {
+    const car = new Car(undefined, track)
+    const effects = new TrackEffects(track)
+    const check = (position: typeof car.position, expected: number) => {
+      car.position = position
+      const p = track.project(position)
+      effects.step(car, position, p.distance, p.error, p.edgeDistance)
+      expect(car.surfaceSpeedScale).toBeCloseTo(expected, 2)
+    }
+    for (const [over, scale] of [[0, 1], [24, 0.75], [48, 0.5], [65, 0.5], [-12, 1]]) {
+      check(cut.sample(0.5, cut.data.halfWidth + over), scale)
+    }
+    check(track.sampleRoute(0), 1)
+  })
+
   it('recovers a failed shortcut before entry with matching checkpoint progress', () => {
     const car = new Car(undefined, track)
     const race = new Race(track.gates, null, 1, track.shortcuts)
@@ -107,7 +147,7 @@ it('loads legacy tracks and rejects invalid branches', () => {
   const cut = track.shortcuts![0]
   expect(validateTrack(track.id, { ...track, shortcuts: undefined }).id).toBe(track.id)
   for (const change of [{ to: cut.from }, { to: cut.from + 0.3 }, { halfWidth: 0 }, { aiUse: 1.1 },
-    { points: [cut.points[0]] }, { skipsCheckpoints: [] }, { gate: { ...cut.gate, x: 100 } },
+    { aiPace: 0 }, { aiPace: 1.1 }, { points: [cut.points[0]] }, { skipsCheckpoints: [] }, { gate: { ...cut.gate, x: 100 } },
     { points: [cut.points[0], { x: 0, y: 0 }, cut.points.at(-1)] }]) {
     expect(() => validateTrack(track.id, { ...track, shortcuts: [{ ...cut, ...change }] })).toThrow(/shortcut/)
   }
