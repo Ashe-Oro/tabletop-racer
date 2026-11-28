@@ -110,13 +110,23 @@ export class Hud {
     ctx.strokeStyle = '#315451'
     ctx.lineWidth = 5
     ctx.stroke()
-    ctx.strokeStyle = '#c9c2b4'
+    ctx.strokeStyle = '#f4f0e6'
     ctx.lineWidth = 2
     ctx.stroke()
+    ctx.lineWidth *= 0.6
+    ctx.strokeStyle = '#2a8f8a'
+    for (const cut of track.shortcuts) {
+      ctx.beginPath()
+      cut.data.points.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(this.mx(p.x), this.my(p.y))
+        else ctx.lineTo(this.mx(p.x), this.my(p.y))
+      })
+      ctx.stroke()
+    }
     const start = gates[0]
     ctx.translate(this.mx(start.x), this.my(start.y))
     ctx.rotate(Math.atan2(start.forward.y, start.forward.x))
-    ctx.fillStyle = '#f4f0e6'
+    ctx.fillStyle = '#e23a2b'
     ctx.fillRect(-1, -5, 2, 10)
   }
 

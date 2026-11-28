@@ -1,10 +1,12 @@
+import { sampleCenterline } from './route-geometry'
+import { Shortcut } from './shortcut'
 import { overlaps } from './collision'
 import type { Circle, Solid } from './collision'
 import { clamp, dot, delta } from './geometry'
 import type { Footprint, Point } from './geometry'
 import type { Gate } from './race'
 import { selectTrack } from './track-data'
-import type { TrackDefinition, TrackPoint } from './track-data'
+import type { TrackDefinition } from './track-data'
 import type { PropId } from './track-props'
 
 export { propIds } from './track-props'
@@ -32,17 +34,6 @@ export interface Prop extends Point {
   walkDistance?: number
 }
 
-function spline(corners: readonly TrackPoint[], i: number, t: number): Point {
-  const vertex = (offset: number) => corners[(i + offset + corners.length) % corners.length]
-  const sample = (axis: keyof Point) => {
-    const [a, b, c, d] = [-1, 0, 1, 2].map(offset => vertex(offset)[axis])
-    return (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t
-      + (-a + 3 * b - 3 * c + d) * t * t * t) / 2
-  }
-  return { x: sample('x'), y: sample('y') }
-}
-
-const SUBDIVISIONS = 36
 const CELL = 256
 const PROJECT_RADIUS = 320
 function cellKey(x: number, y: number) { return x + y * 65536 }
@@ -50,6 +41,7 @@ function cellKey(x: number, y: number) { return x + y * 65536 }
 export class GameTrack {
   readonly route: readonly RoutePoint[]
   readonly length: number
+  readonly shortcuts: readonly Shortcut[]
   readonly gates: readonly Gate[]
   readonly gateDistances: readonly number[]
   readonly spawn: Point & { heading: number }
@@ -60,14 +52,7 @@ export class GameTrack {
 
   constructor(readonly definition: TrackDefinition) {
     const { centerline, halfWidth, checkpoints, gateHalfWidth, items, gimmicks = [] } = definition
-    const raw = centerline.flatMap((corner, i) => {
-      const from = corner.halfWidth ?? halfWidth
-      const to = centerline[(i + 1) % centerline.length].halfWidth ?? halfWidth
-      return Array.from({ length: SUBDIVISIONS }, (_, j) => {
-        const t = j / SUBDIVISIONS
-        return { ...spline(centerline, i, t), halfWidth: from + (to - from) * t }
-      })
-    })
+    const raw = sampleCenterline(centerline, halfWidth)
     this.segments = raw.map(({ x, y }, index) => {
       const next = raw[(index + 1) % raw.length]
       const dx = next.x - x
@@ -106,7 +91,9 @@ export class GameTrack {
     })
     const { x, y, forward } = this.sampleRoute(22)
     this.spawn = { x, y, heading: Math.atan2(forward.y, forward.x) }
+    this.shortcuts = (definition.shortcuts ?? []).map(data => new Shortcut(data, this.length))
     this.pickupPositions = items.flatMap(({ at, lanes }) => lanes.map(lane => this.sampleRoute(at * this.length, lane)))
+      .concat(this.shortcuts.flatMap(cut => cut.data.items.flatMap(row => row.lanes.map(lane => cut.sample(row.t, lane)))))
   }
 
   sampleRoute(distance: number, laneOffset = 0): RoutePoint {
@@ -132,7 +119,7 @@ export class GameTrack {
     }
   }
 
-  project(point: Point) {
+  projectMain(point: Point) {
     let error = Infinity
     let distance = 0
     const search = (segments: readonly Segment[]) => {
@@ -150,6 +137,18 @@ export class GameTrack {
     if (cell) search(cell)
     if (error > PROJECT_RADIUS ** 2) search(this.segments)
     return { distance, error }
+  }
+
+  project(point: Point) {
+    const main = this.projectMain(point)
+    let edgeDistance = Math.sqrt(main.error) - this.sampleRoute(main.distance).halfWidth
+    let best = { ...main, shortcut: undefined as Shortcut | undefined }
+    for (const shortcut of this.shortcuts) {
+      const branch = shortcut.project(point)
+      edgeDistance = Math.min(edgeDistance, Math.sqrt(branch.error) - shortcut.data.halfWidth)
+      if (branch.error < best.error) best = { ...branch, shortcut }
+    }
+    return { ...best, edgeDistance }
   }
 
   projectRoute(point: Point) { return this.project(point).distance }

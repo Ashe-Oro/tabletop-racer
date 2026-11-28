@@ -29,7 +29,19 @@ export class Respawn {
   }
 
   toGate(traffic: readonly Car[]) {
-    const { x, y, forward } = this.race.gates[this.race.checkpoint]
+    let gate = this.race.gates[this.race.checkpoint]
+    const projection = this.track.project(this.car.position)
+    const credited = this.race.creditedShortcut
+    const beforeRejoin = credited && (projection.distance < credited.end ||
+      projection.error > this.track.definition.halfWidth ** 2)
+    const shortcut = projection.shortcut ?? (beforeRejoin ? credited : undefined)
+    if (shortcut && this.race.checkpoint >= shortcut.data.skipsCheckpoints[0] - 1 &&
+        this.race.checkpoint <= shortcut.data.skipsCheckpoints.at(-1)!) {
+      const resetDistance = Math.max(0, shortcut.start - (this.track.definition.respawnDistance ?? MAX_ROUTE_DISTANCE))
+      this.race.checkpoint = this.track.gateDistances.filter(d => d <= resetDistance).length - 1
+      gate = this.track.sampleRoute(resetDistance)
+    }
+    const { x, y, forward } = gate
     let position = { x, y }
     const occupied = () => traffic.some(other => other !== this.car
       && Math.hypot(other.position.x - position.x, other.position.y - position.y) < CLEARANCE)
@@ -38,6 +50,7 @@ export class Respawn {
       const offset = Math.ceil(lane / 2) * (CLEARANCE + 1) * (lane % 2 ? 1 : -1)
       position = { x: x - forward.y * offset, y: y + forward.x * offset }
     }
+    this.race.creditedShortcut = undefined
     this.car.respawn(position, Math.atan2(forward.y, forward.x))
     this.offTrackTime = this.stalledTime = 0
     this.count++

@@ -8,6 +8,7 @@ import { CAR_AXLE, CAR_RADIUS, WHEEL_CENTERS, cars } from './cars'
 import type { CarSpec } from './cars'
 
 const TOP_SPEED = 270
+const BRAKE_RATE = 685
 const COAST_DRAG = 1
 const STEERING_DEADBAND = 8
 const FULL_STEERING_SPEED = 60
@@ -21,6 +22,7 @@ export const TRACK_BOOST_MULTIPLIER = 1.18
 export interface Controls {
   throttle: number
   steer: number
+  regen?: boolean
   handbrake: boolean
 }
 
@@ -148,9 +150,11 @@ export class Car {
       longitudinal += Math.max(0, target - longitudinal) * gain
       const drag = COAST_DRAG * (1 - throttle) + (handbrake ? 0.6 : 0)
       longitudinal *= Math.exp(-drag * dt)
+    } else if (controls.regen && throttle === 0) {
+      longitudinal = Math.sign(longitudinal) * Math.max(0, Math.abs(longitudinal) - BRAKE_RATE * 0.55 * dt)
     } else {
       const braking = throttle * longitudinal < 0
-      longitudinal += throttle * (braking ? 685 : 255) * dt
+      longitudinal += throttle * (braking ? BRAKE_RATE : 255) * dt
       longitudinal *= Math.exp(-(handbrake ? 1.6 : COAST_DRAG) * dt)
     }
     longitudinal = clamp(longitudinal, -95, speedCap)

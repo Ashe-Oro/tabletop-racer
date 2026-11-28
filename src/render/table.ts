@@ -90,7 +90,24 @@ function routeMarks(track: GameTrack) {
       arrows.lineTo(...arrowPoint(dx, 11))
     }
   }
-  return { scuffs, crumbs, arrows }
+  const forks = new Path2D()
+  for (const cut of track.shortcuts) {
+    const main = track.sampleRoute(cut.start)
+    const forward = cut.segments[0].forward
+    const side = Math.sign(main.forward.x * forward.y - main.forward.y * forward.x)
+    const approach = track.sampleRoute(cut.start - 116, side * (main.halfWidth - 24))
+    const entry = cut.sample(48 / cut.length, side * (cut.data.halfWidth - 24))
+    for (const p of [approach, entry]) {
+      const corner = (along: number, lane: number) => [
+        p.x + along * forward.x - lane * forward.y,
+        p.y + along * forward.y + lane * forward.x,
+      ] as const
+      forks.moveTo(...corner(-7, -15))
+      forks.lineTo(...corner(6, 0))
+      forks.lineTo(...corner(-7, 15))
+    }
+  }
+  return { scuffs, crumbs, arrows, forks }
 }
 
 function boardTile(color: string, shade: string, highlight: string, planks: boolean) {
@@ -203,8 +220,27 @@ function courseOutline(track: GameTrack, widthOffset: number) {
     x: x - (halfWidth + widthOffset) * forward.y * side,
     y: y + (halfWidth + widthOffset) * forward.x * side,
   })))
+  const area = (points: Point[]) => points.reduce((sum, p, i) => {
+    const q = points[(i + 1) % points.length]
+    return sum + p.x * q.y - p.y * q.x
+  }, 0)
+  edges.sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))
+  if (area(edges[0]) < 0) edges[0].reverse()
+  if (area(edges[1]) > 0) edges[1].reverse()
   const path = polygon(edges[0])
-  path.addPath(polygon(edges[1].reverse()))
+  path.addPath(polygon(edges[1]))
+  // Same winding as the outer road edge unions the round-ended segments at the fork.
+  for (const cut of track.shortcuts) {
+    const r = cut.data.halfWidth + widthOffset
+    for (const { point, length, forward } of cut.segments) {
+      const angle = Math.atan2(forward.y, forward.x)
+      path.moveTo(point.x - forward.y * r, point.y + forward.x * r)
+      path.arc(point.x, point.y, r, angle + Math.PI / 2, angle + 3 * Math.PI / 2)
+      path.arc(point.x + length * forward.x, point.y + length * forward.y, r,
+        angle - Math.PI / 2, angle + Math.PI / 2)
+      path.closePath()
+    }
+  }
   return path
 }
 
@@ -218,7 +254,20 @@ function laneStrip(track: GameTrack, distance: number, length: number, lane: num
 
 type SurfaceMark = { path: Path2D; fill: string; edge: string; decoration?: Path2D; ink?: string }
 
-function spillMark(points: readonly Point[], milk: boolean): SurfaceMark {
+function spillMark(polygon: readonly Point[], milk: boolean): SurfaceMark {
+  // Let a thin irregular lip follow the physical spill, including the bends in the soap ribbon.
+  const rand = grain(71)
+  const points = polygon.flatMap((a, i) => {
+    const b = polygon[(i + 1) % polygon.length]
+    const dx = b.x - a.x, dy = b.y - a.y
+    const length = Math.hypot(dx, dy)
+    const steps = Math.max(1, Math.round(length / 54))
+    return Array.from({ length: steps }, (_, j) => {
+      const ripple = j ? (rand() - 0.45) * 11 : 0
+      return { x: a.x + dx * j / steps - dy / (length || 1) * ripple,
+        y: a.y + dy * j / steps + dx / (length || 1) * ripple }
+    })
+  })
   const path = new Path2D()
   const decoration = new Path2D()
   for (let i = 0; i < points.length; i++) {
@@ -241,8 +290,8 @@ function spillMark(points: readonly Point[], milk: boolean): SurfaceMark {
   }
   path.closePath()
   return {
-    path, decoration, fill: milk ? '#fff8ddeb' : '#72c5c9bc',
-    edge: milk ? '#e5d6ad' : '#56a2ac', ink: milk ? '#fffff0' : '#b5e3d6',
+    path, decoration, fill: milk ? '#f4f0e6ef' : '#a8e4f0c9',
+    edge: milk ? '#c9c2b4' : '#4a5058', ink: milk ? '#fffff0' : '#b5e3d6',
   }
 }
 
@@ -258,7 +307,8 @@ function surfaceMarks(track: GameTrack) {
       const length = narrow ? (gimmick.to - gimmick.from) * track.length : gimmick.length
       const lane = narrow ? 0 : gimmick.lane ?? 0
       const halfWidth = gimmick.halfWidth ?? track.sampleRoute(start).halfWidth
-      const spacing = narrow ? 10 : jump ? 24 : 42
+      const bathCurb = narrow && track.definition.surface === 'tile'
+      const spacing = bathCurb ? 44 : narrow ? 10 : jump ? 24 : 42
       const decoration = new Path2D()
       for (let offset = spacing / 2; offset < length; offset += spacing) {
         if (narrow) {
@@ -280,9 +330,9 @@ function surfaceMarks(track: GameTrack) {
       }
       result.push({
         path: laneStrip(track, start, length, lane, halfWidth),
-        fill: narrow ? '#d6a55e' : jump ? '#7caaa1' : '#597c63',
-        edge: narrow ? '#875f36' : jump ? '#426c70' : '#3f5846',
-        decoration, ink: narrow ? '#775839' : jump ? '#bde3cc' : '#c7df90',
+        fill: bathCurb ? '#bbcec2' : narrow ? '#d6a55e' : jump ? '#7caaa1' : '#597c63',
+        edge: bathCurb ? '#598480' : narrow ? '#875f36' : jump ? '#426c70' : '#3f5846',
+        decoration, ink: bathCurb ? '#f4f0e6' : narrow ? '#775839' : jump ? '#bde3cc' : '#f0c53a',
       })
     }
   }
@@ -416,14 +466,10 @@ export class Table {
     ctx.scale(1, SQUASH)
     ctx.fillStyle = this.surface.curb
     ctx.globalAlpha = 0.64
-    ctx.fill(this.shoulder, 'evenodd')
+    ctx.fill(this.shoulder)
     ctx.globalAlpha = 1
     ctx.fillStyle = this.surface.raceway
-    ctx.fill(this.outline, 'evenodd')
-    // Thin matching fibers along the edges make the width legible at chase zoom.
-    ctx.strokeStyle = this.surface.cue + '99'
-    ctx.lineWidth = 2
-    ctx.stroke(this.outline)
+    ctx.fill(this.outline)
     for (const mark of this.gimmicks) {
       ctx.fillStyle = mark.fill
       ctx.fill(mark.path)
@@ -450,6 +496,13 @@ export class Table {
     ctx.lineWidth = 4
     ctx.strokeStyle = this.surface.cue + 'd8'
     ctx.stroke(this.marks.arrows)
+
+    ctx.lineWidth = 9
+    ctx.strokeStyle = '#1a1210'
+    ctx.stroke(this.marks.forks)
+    ctx.lineWidth = 5
+    ctx.strokeStyle = '#f4f0e6'
+    ctx.stroke(this.marks.forks)
 
     const start = this.track.gates[0]
     ctx.translate(start.x, start.y)

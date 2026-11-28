@@ -44,7 +44,7 @@
     {"distance": -53, "lane": -20},
     {"distance": -58, "lane": 20}
   ],
-  "checkpoints": [0, 0.05556, 0.11111, 0.16667, 0.22222, 0.27778, 0.33333, 0.38889, 0.44444, 0.5, 0.55556, 0.61111, 0.66667, 0.72222, 0.77778, 0.83333, 0.88889, 0.94444],
+  "checkpoints": [0, 0.05556, 0.11111, 0.16667, 0.22222, 0.27778, 0.33333, 0.38889, 0.42288, 0.44444, 0.5, 0.55556, 0.57757, 0.61111, 0.66667, 0.72222, 0.77778, 0.83333, 0.88889, 0.94444],
   "items": [
     {"at": 0.103, "lanes": [-50, 0, 50]},
     {"at": 0.181, "lanes": [-50, 0, 50]},
@@ -181,7 +181,6 @@
     {"type": "cereal_box", "x": 3561, "y": 359, "rotation": -0.78, "scale": 2.09, "solid": true},
     {"type": "bottle_cap", "x": 3459, "y": 394, "rotation": -2.81, "scale": 1.7, "solid": true},
     {"type": "butter_dish", "x": 3215, "y": 511, "rotation": -0.1, "scale": 1.35, "solid": true},
-    {"type": "plate", "x": 3156, "y": 906, "rotation": 2.45, "scale": 1.67, "solid": true},
     {"type": "cup", "x": 3077, "y": 1145, "rotation": -2.84, "scale": 1.48, "solid": true},
     {"type": "plate", "x": 2927, "y": 1210, "rotation": -2.59, "scale": 1.36, "solid": true},
     {"type": "fork", "x": 2969, "y": 1392, "rotation": 2.83, "scale": 1.5, "solid": true},
@@ -189,8 +188,6 @@
     {"type": "mug", "x": 2757, "y": 1361, "rotation": 2.47, "scale": 1.78, "solid": true},
     {"type": "coin", "x": 2638, "y": 1380, "rotation": -2.47, "scale": 1.43, "solid": true},
     {"type": "plate", "x": 2422, "y": 1274, "rotation": -2.83, "scale": 1.6, "solid": true},
-    {"type": "salt_shaker", "x": 2358, "y": 1101, "rotation": -0.89, "scale": 1.25, "solid": true},
-    {"type": "napkins", "x": 2316, "y": 994, "rotation": 0.86, "scale": 1.63, "solid": true},
     {"type": "cereal_box", "x": 2403, "y": 823, "rotation": 2.51, "scale": 2.42, "solid": true},
     {"type": "crumb_pile", "x": 2122, "y": 745, "rotation": 0.58, "scale": 1.12, "solid": false},
     {"type": "coin", "x": 2157, "y": 595, "rotation": -1.21, "scale": 1.39, "solid": true},
@@ -258,6 +255,10 @@
   "obstacles": [],
   "gimmicks": [
     {"type": "jump", "at": 0.063, "length": 240},
-    {"type": "slick", "polygon": [{"x": 5109, "y": 3357}, {"x": 5158, "y": 3319}, {"x": 5196, "y": 3278}, {"x": 5230, "y": 3226}, {"x": 5307, "y": 3271}, {"x": 5267, "y": 3332}, {"x": 5217, "y": 3385}, {"x": 5159, "y": 3431}]}
+    {"type": "slick", "polygon": [{"x": 5109, "y": 3357}, {"x": 5158, "y": 3319}, {"x": 5196, "y": 3278}, {"x": 5230, "y": 3226}, {"x": 5307, "y": 3271}, {"x": 5267, "y": 3332}, {"x": 5217, "y": 3385}, {"x": 5159, "y": 3431}]},
+    {"type": "slick", "polygon": [{"x": 3079, "y": 1018}, {"x": 2418, "y": 1156}, {"x": 2392, "y": 1030}, {"x": 3053, "y": 893}]}
+  ],
+  "shortcuts": [
+    {"id": "milk-run", "name": "Milk Run", "from": 0.43788, "to": 0.56257, "halfWidth": 64, "points": [{"x": 3500, "y": 750}, {"x": 3121, "y": 944}, {"x": 2381, "y": 1098}, {"x": 1990, "y": 930}], "gate": {"x": 2751, "y": 1021, "rotation": 2.936, "halfWidth": 104}, "skipsCheckpoints": [9, 10, 11], "hazard": "slick", "aiUse": 0.25, "items": [{"t": 0.5, "lanes": [0]}]}
   ]
 }

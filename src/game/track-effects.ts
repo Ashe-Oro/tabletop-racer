@@ -41,14 +41,15 @@ export class TrackEffects {
     }
   }
 
-  step(car: Car, previous: Point, distance: number, routeError: number) {
+  step(car: Car, previous: Point, distance: number, routeError: number,
+    edgeDistance = Math.sqrt(routeError) - this.track.sampleRoute(distance).halfWidth) {
     car.surfaceGrip = this.slicks.some(polygon => insidePolygon(car.position, polygon)) ? 0.3 : 1
     const fraction = distance / this.track.length
-    car.surfaceSpeedScale = 1
+    car.surfaceSpeedScale = 1 - 0.5 * clamp(edgeDistance / 48, 0, 1)
     if (this.narrow.some(({ from, to }) => fraction >= from && fraction < to)) {
       const { halfWidth } = this.track.sampleRoute(distance)
       const overhang = Math.sqrt(routeError) + car.radius - halfWidth
-      car.surfaceSpeedScale -= 0.55 * clamp(overhang / 35, 0, 1)
+      car.surfaceSpeedScale = Math.min(car.surfaceSpeedScale, 1 - 0.55 * clamp(overhang / 35, 0, 1))
     }
 
     for (const pad of this.pads) {

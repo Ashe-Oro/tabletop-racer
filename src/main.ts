@@ -16,6 +16,7 @@ import { TrackEffects } from './game/track-effects'
 import { loadAssets } from './render/assets'
 import { TireEffects } from './render/effects'
 import { Hud, element } from './render/hud'
+import { MobileUI, touchEnabled } from './render/mobile-ui'
 import { Scene } from './render/scene'
 import { loadTable } from './render/table'
 import { selectTheme } from './render/theme'
@@ -34,7 +35,7 @@ interface Racer {
 function snapshot({ car, race, respawn }: Racer, items: ItemSystem | null) {
   return Object.freeze({
     item: items?.itemOf(car) ?? null, itemHits: items?.hits.get(car) ?? 0,
-    spinning: car.spinTimer > 0, nitro: car.nitroTimer > 0, airHeight: car.airHeight,
+    shortcutsTaken: race.shortcutsTaken, spinning: car.spinTimer > 0, nitro: car.nitroTimer > 0, airHeight: car.airHeight,
     surfaceGrip: car.surfaceGrip, trackBoostTimer: car.trackBoostTimer, surfaceSpeedScale: car.surfaceSpeedScale,
     ...car.position, heading: car.heading, speed: car.speed, lap: race.lap,
     vx: car.velocity.x, vy: car.velocity.y, drifting: car.drifting,
@@ -47,6 +48,7 @@ function snapshot({ car, race, respawn }: Racer, items: ItemSystem | null) {
 }
 
 interface RacerState extends ReturnType<typeof snapshot> {
+  readonly mobileSteer: number | null
   readonly trackId: string
   readonly routeLength: number
   readonly distance: number
@@ -135,9 +137,11 @@ async function start() {
   addTrackPicker(definition)
   const totalLaps = parseLapsParam(params.get('laps'))
   const autopilot = params.get('autopilot') === '1'
+  const forceShortcuts = params.get('shortcuts') === '1'
   const playerSpeedScale = parseSpeedParam(params.get('speed'))
   const itemsParam = params.get('items') !== '0'
   const hud = new Hud(totalLaps, autopilot, track)
+  const mobile = touchEnabled(params.get('mobile')) ? new MobileUI(definition.name) : null
   element('version').textContent = buildVersion
   const recordKey = bestLapKey(definition.id)
   let bestLap: number | null = null
@@ -199,8 +203,17 @@ async function start() {
     overviewButton.setAttribute('aria-pressed', String(enabled))
   }
 
-  function updateProgress(racer: Racer, distance = track.projectRoute(racer.car.position)) {
+  function updateProgress(racer: Racer, projection = track.project(racer.car.position)) {
+    const { distance, shortcut, error } = projection
     racer.distance = distance
+    if (shortcut && error <= shortcut.data.halfWidth ** 2) {
+      const skipped = shortcut.data.skipsCheckpoints
+      if (racer.race.checkpoint >= skipped[0] - 1 && racer.race.checkpoint <= skipped[skipped.length - 1]) {
+        const midpoint = (shortcut.start + shortcut.end) / 2
+        racer.progress = racer.race.checkpoint < skipped[skipped.length - 1] ? Math.min(midpoint, distance) : distance
+        return
+      }
+    }
     racer.progress = track.progressWithinCheckpoint(racer.car.position, racer.race.checkpoint, distance)
   }
 
@@ -212,7 +225,7 @@ async function start() {
       car.position = position
       car.heading = heading
     }
-    const race = new Race(track.gates, isPlayer ? bestLap : null, totalLaps)
+    const race = new Race(track.gates, isPlayer ? bestLap : null, totalLaps, track.shortcuts)
     const racer = {
       car, controller, race, respawn: new Respawn(car, race, track),
       effects: new TireEffects(), distance: 0, progress: 0,
@@ -236,11 +249,12 @@ async function start() {
   }
 
   function restart() {
-    player = createRacer(2, true, autopilot ? new RivalController(2, false, track) : undefined)
+    mobile?.reset()
+    player = createRacer(2, true, autopilot ? new RivalController(2, false, track, forceShortcuts) : undefined)
     racers = [player]
     if (mode === 'race') {
       for (const [index, slot] of [0, 1, 3].entries()) {
-        racers.push(createRacer(slot, false, new RivalController(index, true, track)))
+        racers.push(createRacer(slot, false, new RivalController(index, true, track, forceShortcuts)))
       }
     }
     assignCars()
@@ -307,7 +321,7 @@ async function start() {
   Object.defineProperty(window, '__RACER_STATE__', {
     enumerable: true,
     get: (): RacerState => Object.freeze({
-      ...snapshot(player, items), trackId: definition.id, routeLength: track.length, distance: player.distance, scale: scene.scale, itemsEnabled: items !== null,
+      mobileSteer: mobile?.input.steer ?? null, ...snapshot(player, items), trackId: definition.id, routeLength: track.length, distance: player.distance, scale: scene.scale, itemsEnabled: items !== null,
       pickups: items?.availableSpots().length ?? 0, bullets: items?.bullets.length ?? 0,
       hazards: Object.freeze(items?.hazards.map(({ kind, x, y }) => ({ kind, x, y })) ?? []), overview, mode, autopilot, playerSpeedScale,
       countdown: countdown(), position: position(),
@@ -319,12 +333,15 @@ async function start() {
   const pressed = (...codes: string[]) => Number(codes.some(code => keys.has(code)))
   function step(controls: Controls) {
     for (const { car } of racers) car.respawnBlink = Math.max(0, car.respawnBlink - stepSeconds)
+    const wasActive = active
     if (mode === 'race') {
+      if (!active) mobile?.input.sampleNeutral(countdownElapsed)
       countdownElapsed = Math.min(4 * COUNTDOWN_BEAT, countdownElapsed + stepSeconds)
       active = countdownElapsed >= 3 * COUNTDOWN_BEAT
     } else {
       active ||= autopilot || controls.throttle !== 0
     }
+    if (active && !wasActive) mobile?.input.center(true)
     if (!active) return
 
     const running = racers.filter(racer => !racer.race.finished)
@@ -348,7 +365,8 @@ async function start() {
     // Plan from the same snapshot before moving any cars.
     const inputs = running.map(racer => racer.controller
       ? racer.controller.controls(racer.car, racer.distance, stepSeconds, planSolids, traffic,
-        playerProgress - raceProgress(racer, track.length), items?.itemOf(racer.car) ? [] : pickups)
+        playerProgress - raceProgress(racer, track.length), items?.itemOf(racer.car) ? [] : pickups, racer.race.lap,
+        racer === ranks[0] && ranks[1] ? raceProgress(racer, track.length) - raceProgress(ranks[1], track.length) : 0)
       : controls)
     const previous = traffic.map(car => ({ ...car.position }))
     running.forEach(({ car }, i) => car.step(stepSeconds, inputs[i], solids))
@@ -357,13 +375,14 @@ async function start() {
     running.forEach((racer, i) => {
       const { car, race } = racer
       race.step(previous[i], car.position, stepSeconds * 1000)
-      const { distance, error } = track.project(car.position)
+      const projection = track.project(car.position)
+      const { distance, error, edgeDistance } = projection
       if (!race.finished && racer.respawn.shouldRespawn(stepSeconds,
           Boolean(racer.controller) || controls.throttle !== 0, error)) {
         respawnRacer(racer)
       } else {
-        trackEffects.step(car, previous[i], distance, error)
-        updateProgress(racer, distance)
+        trackEffects.step(car, previous[i], distance, error, edgeDistance)
+        updateProgress(racer, projection)
       }
       if (race.finished) {
         car.velocity = { x: 0, y: 0 }
@@ -385,11 +404,20 @@ async function start() {
   function frame(now: number) {
     const dt = Math.min(0.1, Math.max(0, (now - previous) / 1000))
     previous = now
-    accumulator += dt
+    if (!mobile?.paused) accumulator += dt
     const controls: Controls = {
       throttle: pressed('ArrowUp', 'KeyW') - pressed('ArrowDown', 'KeyS'),
       steer: pressed('ArrowRight', 'KeyD') - pressed('ArrowLeft', 'KeyA'),
       handbrake: Boolean(pressed('Space', 'ShiftLeft', 'ShiftRight')),
+    }
+    if (mobile && !mobile.paused) {
+      const touch = mobile.input.controls(dt)
+      if (controls.steer === 0) controls.steer = touch.steer
+      if (controls.throttle === 0) {
+        controls.throttle = touch.throttle
+        controls.regen = touch.regen
+      }
+      if (mobile.input.takeItem() && active && !autopilot) useItem = true
     }
     while (accumulator >= stepSeconds) {
       step(controls)
@@ -397,6 +425,7 @@ async function start() {
     }
     scene.draw(racers, dt, overview, items)
     hud.draw(racers, ranks, countdown(), position(), items ? items.itemOf(player.car) : undefined)
+    mobile?.draw(items?.itemOf(player.car) ?? null, player.race.finished)
     requestAnimationFrame(frame)
   }
 

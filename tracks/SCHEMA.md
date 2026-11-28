@@ -35,3 +35,19 @@ driving direction, positive toward the driver's right.
 | `narrow` | `from`, `to` are the half-open range of lap fractions and `halfWidth` overrides road width in px. |
 | `slick` | `polygon` is an ordered list of world `{x, y}` vertices bounding the low-grip area. |
 | `boost` | `at` is the entry fraction and `length` is the span in px. Optional `lane` and `halfWidth` delimit its lateral footprint. |
+
+## Optional shortcuts
+
+`shortcuts` is an optional array. A renderer can continue to use the closed
+main road alone. Each branch is an open polyline with round joins.
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name` | Unique identifier within this track and display name. |
+| `from`, `to` | Main-lap fractions at departure and rejoin. A branch goes forward, spans at most a quarter lap, and never crosses the start line. |
+| `points`, `halfWidth` | Two or more ordered world points, starting and ending within 2 px of the corresponding main samples. The branch is narrower and shorter than the bypassed road. |
+| `gate` | Midpoint checkpoint with world `x`, `y`, forward `rotation` in radians and lateral `halfWidth` in px. |
+| `skipsCheckpoints` | Ordered zero-based indices of all main checkpoints strictly between `from` and `to`. A local forward crossing of the branch gate grants the remaining indices only if the next expected checkpoint belongs to this list. |
+| `hazard` | Either `slick` or `chicane`. The actual surface or solid obstacles are defined in the usual gimmick and prop arrays. |
+| `aiUse` | Chance from 0 through 1 that a rival chooses the branch on a lap. |
+| `items` | Rows of pickups with `t` in [0, 1], measured by distance along the open polyline, and `lanes` in lateral px. |

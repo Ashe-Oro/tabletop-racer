@@ -47,7 +47,7 @@
     {"distance": -53, "lane": -20},
     {"distance": -58, "lane": 20}
   ],
-  "checkpoints": [0, 0.05556, 0.11111, 0.16667, 0.22222, 0.27778, 0.33333, 0.38889, 0.44444, 0.5, 0.55556, 0.61111, 0.66667, 0.72222, 0.77778, 0.83333, 0.88889, 0.94444],
+  "checkpoints": [0, 0.05556, 0.11111, 0.16667, 0.19162, 0.22222, 0.2604, 0.27778, 0.32918, 0.38889, 0.44444, 0.5, 0.55556, 0.61111, 0.66667, 0.72222, 0.77778, 0.83333, 0.88889, 0.94444],
   "items": [
     {"at": 0.061, "lanes": [-50, 0, 50]},
     {"at": 0.145, "lanes": [-50, 0, 50]},
@@ -77,19 +77,15 @@
     {"type": "screw", "x": 4366, "y": 2926, "rotation": -2.15, "scale": 1.07, "solid": true},
     {"type": "screw", "x": 4559, "y": 2885, "rotation": -2.04, "scale": 1.21, "solid": true},
     {"type": "screw_tray", "x": 4862, "y": 2937, "rotation": 0.1, "scale": 1.26, "solid": true},
-    {"type": "screw", "x": 5125, "y": 3010, "rotation": 2.74, "scale": 1.0, "solid": true},
+    {"type": "screw", "x": 5125, "y": 3010, "rotation": 2.74, "scale": 1, "solid": true},
     {"type": "eraser", "x": 5214, "y": 3116, "rotation": 1.97, "scale": 1.5, "solid": true},
     {"type": "screw_tray", "x": 5435, "y": 3021, "rotation": -2.32, "scale": 1.68, "solid": true},
     {"type": "coin", "x": 5706, "y": 3210, "rotation": 0.44, "scale": 1.27, "solid": true},
-    {"type": "wrench", "x": 5872, "y": 2943, "rotation": -2.24, "scale": 1.69, "solid": true},
     {"type": "screw", "x": 6270, "y": 2854, "rotation": 0.29, "scale": 1.05, "solid": true},
     {"type": "coin", "x": 6199, "y": 2770, "rotation": 1.41, "scale": 1.27, "solid": true},
     {"type": "screw", "x": 6195, "y": 2614, "rotation": -2.06, "scale": 1.21, "solid": true},
     {"type": "screw", "x": 6175, "y": 2526, "rotation": -1.72, "scale": 1.09, "solid": true},
     {"type": "eraser", "x": 6238, "y": 2451, "rotation": 0.31, "scale": 1.38, "solid": true},
-    {"type": "screw", "x": 6045, "y": 2538, "rotation": 1.19, "scale": 1.21, "solid": true},
-    {"type": "screw", "x": 5878, "y": 2547, "rotation": -1.93, "scale": 1.02, "solid": true},
-    {"type": "eraser", "x": 5825, "y": 2407, "rotation": 1.65, "scale": 1.62, "solid": true},
     {"type": "screw_tray", "x": 5266, "y": 2461, "rotation": 1.4, "scale": 1.73, "solid": true},
     {"type": "screw", "x": 5250, "y": 2168, "rotation": 1.71, "scale": 1.16, "solid": true},
     {"type": "sawdust", "x": 5051, "y": 2254, "rotation": -0.05, "scale": 1.28, "solid": false},
@@ -193,7 +189,7 @@
     {"type": "wrench", "x": 2517, "y": 1016, "rotation": -2.74, "scale": 1.42, "solid": true},
     {"type": "pencil", "x": 2337, "y": 731, "rotation": 1.51, "scale": 1.38, "solid": true},
     {"type": "eraser", "x": 2097, "y": 791, "rotation": 0.21, "scale": 1.53, "solid": true},
-    {"type": "mug", "x": 2114, "y": 652, "rotation": 1.0, "scale": 1.6, "solid": true},
+    {"type": "mug", "x": 2114, "y": 652, "rotation": 1, "scale": 1.6, "solid": true},
     {"type": "sawdust", "x": 1827, "y": 505, "rotation": 1.31, "scale": 1.68, "solid": false},
     {"type": "screw", "x": 1726, "y": 368, "rotation": -1.1, "scale": 1.18, "solid": true},
     {"type": "screw", "x": 1514, "y": 253, "rotation": 0.27, "scale": 1.27, "solid": true},
@@ -234,11 +230,16 @@
     {"type": "screw_tray", "x": 4450, "y": 2352, "rotation": 2.58, "scale": 1.55, "solid": true},
     {"type": "screw", "x": 4749, "y": 2516, "rotation": -0.15, "scale": 1.21, "solid": true},
     {"type": "sawdust", "x": 326, "y": 3567, "rotation": 1.39, "scale": 1.23, "solid": false},
-    {"type": "screw", "x": 492, "y": 3647, "rotation": -0.47, "scale": 1.26, "solid": true}
+    {"type": "screw", "x": 492, "y": 3647, "rotation": -0.47, "scale": 1.26, "solid": true},
+    {"type": "coin", "x": 5977, "y": 2970, "rotation": 0, "scale": 2.5, "solid": true},
+    {"type": "coin", "x": 5974, "y": 2581, "rotation": 0, "scale": 2.5, "solid": true}
   ],
   "obstacles": [],
   "gimmicks": [
     {"type": "narrow", "from": 0.089, "to": 0.112, "halfWidth": 75},
     {"type": "narrow", "from": 0.578, "to": 0.602, "halfWidth": 75}
+  ],
+  "shortcuts": [
+    {"id": "sawdust-gap", "name": "Sawdust Gap", "from": 0.20662, "to": 0.31418, "halfWidth": 56, "points": [{"x": 5791, "y": 3390}, {"x": 6007, "y": 3126}, {"x": 5944, "y": 2425}, {"x": 5711, "y": 2177}], "gate": {"x": 5976, "y": 2776, "rotation": -1.66, "halfWidth": 96}, "skipsCheckpoints": [5, 6, 7], "hazard": "chicane", "aiUse": 0.2, "items": [{"t": 0.5, "lanes": [0]}]}
   ]
 }

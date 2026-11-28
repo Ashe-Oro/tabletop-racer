@@ -154,8 +154,10 @@ describe('shared tracks', () => {
     if (!slick) throw new Error('Missing soap spill')
     const effects = new TrackEffects(track)
     const car = new Car(undefined, track)
-    const center = slick.polygon.reduce(({ x, y }, point) =>
-      ({ x: x + point.x / slick.polygon.length, y: y + point.y / slick.polygon.length }), { x: 0, y: 0 })
+    // Halfway between the inner and outer edges of the curved ribbon.
+    const a = slick.polygon[3]
+    const b = slick.polygon[slick.polygon.length - 4]
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
     car.position = center
     effects.step(car, center, 0, 0)
     expect(car.surfaceGrip).toBeLessThan(1)

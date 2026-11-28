@@ -49,9 +49,9 @@ const { x, y } = defaultTrack.spawn
 const OPEN = { x, y }
 
 describe('pickup spots', () => {
-  it('places eleven rows-of-three across the lane, on the table and clear of every prop', () => {
+  it('places eleven rows of three plus the shortcut pickup, on the table and clear of every prop', () => {
     const spots = pickupSpots(Math.random)
-    expect(spots).toHaveLength(33)
+    expect(spots).toHaveLength(34)
     for (const spot of spots) {
       expect(spot.x).toBeGreaterThan(0)
       expect(spot.y).toBeGreaterThan(0)

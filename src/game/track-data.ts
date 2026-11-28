@@ -1,3 +1,5 @@
+import { Shortcut } from './shortcut'
+import { sampleCenterline } from './route-geometry'
 import type { Point } from './geometry'
 import { propIds } from './track-props'
 import type { PropId } from './track-props'
@@ -32,6 +34,20 @@ export type TrackGimmick =
   | { type: 'narrow', from: number, to: number, halfWidth: number }
   | { type: 'slick', polygon: Point[] }
 
+export interface ShortcutDefinition {
+  id: string
+  name: string
+  from: number
+  to: number
+  points: Point[]
+  halfWidth: number
+  gate: Point & { rotation: number, halfWidth: number }
+  skipsCheckpoints: number[]
+  hazard: 'chicane' | 'slick'
+  aiUse: number
+  items: { t: number, lanes: number[] }[]
+}
+
 export interface TrackDefinition {
   id: string
   name: string
@@ -47,6 +63,7 @@ export interface TrackDefinition {
   items: { at: number, lanes: number[] }[]
   props: TrackProp[]
   obstacles: TrackObstacle[]
+  shortcuts?: ShortcutDefinition[]
   gimmicks?: TrackGimmick[]
 }
 
@@ -106,6 +123,43 @@ export function validateTrack(id: string, value: unknown): TrackDefinition {
         return false
     }
   }), 'gimmicks')
+  if (value.shortcuts !== undefined) {
+    assert(Array.isArray(value.shortcuts), 'shortcuts')
+    const route = sampleCenterline(centerline, halfWidth)
+    const lengths = route.map((p, i) => {
+      const next = route[(i + 1) % route.length]
+      return Math.hypot(next.x - p.x, next.y - p.y)
+    })
+    const lap = lengths.reduce((sum, n) => sum + n, 0)
+    const at = (fraction: number) => {
+      let d = fraction * lap
+      let i = 0
+      while (i < lengths.length - 1 && d > lengths[i]) d -= lengths[i++]
+      const a = route[i], b = route[(i + 1) % route.length]
+      return { x: a.x + (b.x - a.x) * d / lengths[i], y: a.y + (b.y - a.y) * d / lengths[i] }
+    }
+    const near = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) <= 2
+    const seen = new Set<string>()
+    for (const cut of value.shortcuts) {
+      assert(object(cut) && label(cut.id) && ids.test(cut.id) && !seen.has(cut.id) && label(cut.name), 'shortcut id')
+      seen.add(cut.id)
+      const { from, to, points, gate, skipsCheckpoints, aiUse } = cut
+      assert(fraction(from) && fraction(to) && from > 0 && to > from && to - from <= 0.25, 'shortcut range')
+      assert(positive(cut.halfWidth) && cut.halfWidth < halfWidth && point(gate) &&
+        number(gate.rotation) && positive(gate.halfWidth), 'shortcut widths or gate')
+      assert(Array.isArray(points) && points.length >= 2 && points.every(point) &&
+        points.every((p, i) => !i || p.x !== points[i-1].x || p.y !== points[i-1].y), 'shortcut points')
+      assert(near(points[0], at(from)) && near(points[points.length - 1], at(to)), 'shortcut endpoints')
+      const skipped = checkpoints.flatMap((f, i) => f > from && f < to ? [i] : [])
+      assert(skipped.length && Array.isArray(skipsCheckpoints) && skipped.length === skipsCheckpoints.length &&
+        skipped.every((n, i) => n === skipsCheckpoints[i]), 'shortcut checkpoints')
+      assert(number(aiUse) && aiUse >= 0 && aiUse <= 1 && ['slick', 'chicane'].some(h => h === cut.hazard), 'shortcut hazard or AI')
+      assert(Array.isArray(cut.items) && cut.items.every(r => object(r) && number(r.t) && r.t >= 0 && r.t <= 1 &&
+        Array.isArray(r.lanes) && r.lanes.length && r.lanes.every(number)), 'shortcut pickups')
+      const branch = new Shortcut(cut as unknown as ShortcutDefinition, lap)
+      assert(branch.length < branch.end - branch.start && near(branch.sample(0.5), gate), 'shortcut length or midpoint')
+    }
+  }
   return value as unknown as TrackDefinition
 }
 
