@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import footprints from '../../public/assets/manifest.json'
 import { RivalController } from './ai'
 import { Car } from './car'
 import { cars } from './cars'
 import { overlaps } from './collision'
-import { buildTrack, projectRoute, TABLE_WIDTH } from './track'
+import { defaultTrack } from './track'
+
+const { width: tableWidth } = defaultTrack.definition.table
 
 const dt = 1 / 120
 const idle = { throttle: 0, steer: 0, handbrake: false }
@@ -120,11 +121,11 @@ describe('picnic-scale car', () => {
     const car = new Car()
     expect(car.axle).toBe(6.7)
     expect(car.radius).toBe(6)
-    car.position = { x: TABLE_WIDTH - 12.8, y: 900 }
+    car.position = { x: tableWidth - 12.8, y: 900 }
     car.heading = 0
     car.velocity.x = 140
     car.step(dt, idle, [])
-    expect(car.position.x).toBeLessThan(TABLE_WIDTH - car.axle - car.radius)
+    expect(car.position.x).toBeLessThan(tableWidth - car.axle - car.radius)
     expect(car.velocity.x).toBeLessThan(0)
     expect(car.bump).toBeGreaterThan(0)
     expect(car.collisions).toBe(1)
@@ -153,7 +154,7 @@ describe('picnic-scale car', () => {
     'keeps steering in one direction during low-speed rebounds off a %s with throttle %i', (obstacle, throttle) => {
       const car = new Car()
       car.heading = throttle > 0 ? 0 : Math.PI
-      car.position = { x: obstacle === 'wall' ? TABLE_WIDTH - 12.8 : 500, y: 900 }
+      car.position = { x: obstacle === 'wall' ? tableWidth - 12.8 : 500, y: 900 }
       const solids = obstacle === 'wall' ? [] : [{ x: 517.8, y: 900, radius: 5 }]
       for (let i = 0; i < 30; i++) car.step(dt, { ...idle, throttle }, solids)
 
@@ -177,10 +178,11 @@ describe('picnic-scale car', () => {
   )
 
   it('steers clear of the south edge of the picnic basket from the Stripe spawn', () => {
-    const { solids } = buildTrack(footprints)
-    const basket = solids.find(solid => solid.x === 2175 && solid.y === 2250)
-    if (!basket) throw new Error('Missing QA basket collider')
+    const basket = { x: 2175, y: 2250, angle: 0.22, halfWidth: 109.5, halfLength: 102.5 }
+    const solids = [basket]
     const car = new Car()
+    car.position = { x: 2121.99, y: 2500.5 }
+    car.heading = 0.0235
     const drive = (steer: number, frames: number) => {
       for (let i = 0; i < frames; i++) car.step(dt, { ...idle, throttle: 1, steer }, solids)
     }
@@ -266,7 +268,7 @@ describe('temporary car effects', () => {
     car.baseSpeedScale = 0.5
     const autopilot = new RivalController(2, false)
     for (let i = 0; i < 300; i++) {
-      car.step(dt, autopilot.controls(car, projectRoute(car.position), dt, [], [], 1000), [])
+      car.step(dt, autopilot.controls(car, defaultTrack.projectRoute(car.position), dt, [], [], 1000), [])
       expect(car.speed).toBeLessThan(135.1)
     }
     expect(car.speedCap).toBe(135)

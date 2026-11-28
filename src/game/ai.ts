@@ -1,9 +1,11 @@
+import { TRACK_BOOST_MULTIPLIER } from './car'
 import type { Car, Controls } from './car'
 import { boxContact, circleContact } from './collision'
 import type { Solid } from './collision'
 import { clamp, delta, dot } from './geometry'
 import type { Point } from './geometry'
-import { ROUTE_LENGTH, sampleRoute } from './track'
+import { defaultTrack } from './track'
+import type { GameTrack } from './track'
 
 const personalities = [
   { lane: -23, pace: 251, lookahead: 0.24 },
@@ -29,7 +31,7 @@ export class RivalController {
   private targetLane: number
   private planTimer = 0
 
-  constructor(index: number, private readonly rubberBand = true) {
+  constructor(index: number, private readonly rubberBand = true, private readonly track: GameTrack = defaultTrack) {
     this.style = personalities[index % personalities.length]
     this.lane = this.targetLane = this.style.lane
   }
@@ -43,10 +45,11 @@ export class RivalController {
   /** `pickups` are item spots worth steering through; leave it empty when the car already holds an item. */
   controls(car: Car, distance: number, dt: number, solids: readonly Solid[], traffic: readonly Car[], gap = 0,
     pickups: readonly Point[] = []): Controls {
+    const { length } = this.track
     const moved = this.lastDistance === undefined ? 0
-      : distance - this.lastDistance - Math.round((distance - this.lastDistance) / ROUTE_LENGTH) * ROUTE_LENGTH
+      : distance - this.lastDistance - Math.round((distance - this.lastDistance) / length) * length
     this.lastDistance = distance
-    const tangent = sampleRoute(distance)
+    const tangent = this.track.sampleRoute(distance)
     const side = dot(delta(car.position, tangent), { x: -tangent.forward.y, y: tangent.forward.x })
     const trackHeading = Math.atan2(tangent.forward.y, tangent.forward.x)
 
@@ -78,20 +81,23 @@ export class RivalController {
     }
     this.lane += clamp(this.targetLane - this.lane, -175 * dt, 175 * dt)
 
-    const target = sampleRoute(distance + lookahead, this.lane)
+    const road = this.track.sampleRoute(distance + lookahead)
+    const margin = Math.max(0, road.halfWidth - car.radius - 10)
+    const target = this.track.sampleRoute(distance + lookahead, clamp(this.lane, -margin, margin))
     const desired = Math.atan2(target.y - car.position.y, target.x - car.position.x)
     const error = angleBetween(desired, car.heading)
     let targetSpeed = this.style.pace * paceScale
     let previous = tangent.forward
     // Probe successive short arcs and leave braking distance for sharper turns.
     for (let ahead = 30; ahead <= 150; ahead += 30) {
-      const { forward } = sampleRoute(distance + ahead, this.lane)
+      const { forward } = this.track.sampleRoute(distance + ahead, this.lane)
       const turn = Math.acos(clamp(dot(forward, previous), -1, 1))
       const cornerSpeed = clamp(300 - turn * 630, 92, 300)
       targetSpeed = Math.min(targetSpeed, Math.sqrt(cornerSpeed ** 2 + 2 * 350 * (ahead - 30)))
       previous = forward
     }
     targetSpeed = Math.min(targetSpeed, clamp(305 - Math.abs(error) * 190, 65, 305))
+    if (car.trackBoostTimer > 0) targetSpeed *= TRACK_BOOST_MULTIPLIER
 
     const along = dot(car.velocity, { x: Math.cos(car.heading), y: Math.sin(car.heading) })
     return {
@@ -118,8 +124,10 @@ export class RivalController {
       let cost = Math.abs(lane - this.style.lane) * 0.12 + Math.abs(lane - this.targetLane) * 0.13
       for (let ahead = 18; ahead <= horizon; ahead += 14) {
         const blend = clamp(ahead / (43 + car.speed * 0.19), 0, 1)
-        const point = sampleRoute(distance + ahead, side + (lane - side) * blend)
+        const offset = side + (lane - side) * blend
+        const point = this.track.sampleRoute(distance + ahead, offset)
         const probe = { ...point, radius: car.radius + 8 }
+        cost += Math.max(0, Math.abs(offset) - point.halfWidth + probe.radius) * 2
         for (const solid of nearbySolids) {
           const contact = 'radius' in solid ? circleContact(probe, solid) : boxContact(probe, solid)
           if (contact) cost += (16 + contact.depth * 3) * (1 - ahead / (2 * horizon))

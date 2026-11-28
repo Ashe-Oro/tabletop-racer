@@ -1,168 +1,166 @@
 import { describe, expect, it } from 'vitest'
 import footprints from '../../public/assets/manifest.json'
+import { Car } from './car'
 import { overlaps } from './collision'
-import type { Point } from './geometry'
 import { Race } from './race'
-import {
-  ANT_SCALE, ANT_WALK_DISTANCE, ROUTE_LENGTH, TABLE_HEIGHT, TABLE_WIDTH, TRACK_CONFIG, TRACK_HALF_WIDTH,
-  antPlacementBounds, buildTrack, gates, propIds, route, spawn,
-} from './track'
-import type { PropId } from './track'
+import { GameTrack, antPlacementBounds, defaultTrack } from './track'
+import { selectTrack, trackDefinitions, validateTrack } from './track-data'
+import { TrackEffects } from './track-effects'
 
-describe('picnic circuit', () => {
-  it('lays out the table, route, and checkpoints at the tabletop scale', () => {
-    expect([TABLE_WIDTH, TABLE_HEIGHT]).toEqual([4400, 3000])
-    expect(ROUTE_LENGTH).toBeGreaterThan(8000)
-    expect(ROUTE_LENGTH).toBeLessThan(9500)
-    expect(gates.every(({ halfWidth }) => halfWidth >= 220 && halfWidth <= 260)).toBe(true)
-    for (const { x, y } of route) {
-      expect(x - TRACK_HALF_WIDTH).toBeGreaterThanOrEqual(0)
-      expect(y - TRACK_HALF_WIDTH).toBeGreaterThanOrEqual(0)
-      expect(x + TRACK_HALF_WIDTH).toBeLessThanOrEqual(TABLE_WIDTH)
-      expect(y + TRACK_HALF_WIDTH).toBeLessThanOrEqual(TABLE_HEIGHT)
+describe('shared tracks', () => {
+  it('loads four tracks in menu order and falls back to Picnic', () => {
+    expect(trackDefinitions.map(({ id }) => id)).toEqual(['picnic', 'breakfast', 'workbench', 'bathroom'])
+    expect(selectTrack(null)).toBe(trackDefinitions[0])
+    expect(selectTrack('unknown')).toBe(trackDefinitions[0])
+    expect(() => validateTrack('picnic', { ...selectTrack(null), checkpoints: [0, 0.5, 0.45] }))
+      .toThrow(/checkpoints/)
+  })
+
+  it.each(trackDefinitions)('keeps $name within its size target and inside its table', definition => {
+    const track = new GameTrack(definition)
+    const { width, height } = definition.table
+    const ratio = track.length / 8465.48
+    if (definition.id === 'picnic') {
+      expect(ratio).toBeGreaterThan(2.85)
+      expect(ratio).toBeLessThan(3.15)
+      expect(definition.items.length).toBeGreaterThanOrEqual(10)
+      expect(definition.items.length).toBeLessThanOrEqual(12)
+    } else {
+      expect(ratio).toBeGreaterThanOrEqual(1.5)
+      expect(ratio).toBeLessThanOrEqual(3)
+    }
+    for (const { x, y, halfWidth } of track.route) {
+      expect(x - halfWidth).toBeGreaterThanOrEqual(0)
+      expect(y - halfWidth).toBeGreaterThanOrEqual(0)
+      expect(x + halfWidth).toBeLessThanOrEqual(width)
+      expect(y + halfWidth).toBeLessThanOrEqual(height)
+    }
+    for (const pickup of track.pickupPositions) {
+      expect(track.project(pickup).error).toBeLessThan(definition.halfWidth ** 2)
     }
   })
 
-  it('scatters every prop type across the map and leaves the full driving line and spawn clear', () => {
-    expect(TRACK_CONFIG.OBSTACLES).toBe(false)
-    const track = buildTrack(footprints)
-    expect(buildTrack(footprints, { OBSTACLES: false })).toEqual(track)
-    expect(new Set(track.props.map(({ asset }) => asset))).toEqual(new Set(propIds))
-    for (const id of ['napkins', 'sandwich', 'mustard', 'bottle_cap']) {
-      expect(track.props.filter(({ asset }) => asset === id).length).toBeGreaterThan(1)
-    }
-
-    for (const middleX of [false, true]) {
-      for (const middleY of [false, true]) {
-        const quadrant = track.props.filter(({ x, y }) =>
-          (x > TABLE_WIDTH / 2) === middleX && (y > TABLE_HEIGHT / 2) === middleY,
-        )
-        expect(quadrant.length).toBeGreaterThan(12)
+  it.each(trackDefinitions)('crosses every gate on $name and finishes three laps', definition => {
+    const track = new GameTrack(definition)
+    const race = new Race(track.gates, null)
+    let previous = track.spawn
+    for (let lap = 0; lap < 3; lap++) {
+      const passed: number[] = []
+      for (let at = lap === 0 ? 28 : 7; at < track.length + 8; at += 7) {
+        const point = track.sampleRoute(at)
+        const before = race.checkpoint
+        race.step(previous, point, 16)
+        if (race.checkpoint > before) passed.push(race.checkpoint)
+        previous = { ...point, heading: 0 }
       }
+      expect(passed).toEqual(track.gates.slice(1).map((_, i) => i + 1))
+      expect(race.lapTimesMs).toHaveLength(lap + 1)
+      expect(race.checkpoint).toBe(0)
+      expect(race.lap).toBe(Math.min(lap + 2, 3))
     }
-    const ants = track.props.filter(({ asset }) => asset === 'ant' || asset === 'ant_walk')
-    expect(ants.length).toBeGreaterThan(20)
-    expect(ANT_SCALE).toBe(2)
-    const antBounds = ants.map(ant => antPlacementBounds(ant, footprints[ant.asset]))
-    for (const [i, bounds] of antBounds.entries()) {
-      const { x, y, angle, asset } = ants[i]
-      const halfWalk = asset === 'ant_walk' ? ANT_WALK_DISTANCE / 2 : 0
-      expect(bounds.x).toBeCloseTo(x + Math.cos(angle) * halfWalk)
-      expect(bounds.y).toBeCloseTo(y + Math.sin(angle) * halfWalk)
-      expect(bounds.radius).toBeCloseTo(Math.hypot(10, 6) + halfWalk)
-      expect(bounds.x - bounds.radius).toBeGreaterThanOrEqual(0)
-      expect(bounds.y - bounds.radius).toBeGreaterThanOrEqual(0)
-      expect(bounds.x + bounds.radius).toBeLessThanOrEqual(TABLE_WIDTH)
-      expect(bounds.y + bounds.radius).toBeLessThanOrEqual(TABLE_HEIGHT)
-      expect(track.solids.some(solid => overlaps(bounds, solid, 0))).toBe(false)
-      expect(antBounds.slice(0, i).some(other => overlaps(bounds, other, 0))).toBe(false)
-    }
-    expect(track.solids.some(solid => overlaps({ ...spawn, radius: TRACK_HALF_WIDTH }, solid, 0))).toBe(false)
-
-    for (const [i, point] of route.entries()) {
-      const next = route[(i + 1) % route.length]
-      for (const t of [0, 0.25, 0.5, 0.75]) {
-        const lane = {
-          x: point.x + (next.x - point.x) * t,
-          y: point.y + (next.y - point.y) * t,
-          radius: TRACK_HALF_WIDTH,
-        }
-        expect(track.solids.some(solid => overlaps(lane, solid, 0))).toBe(false)
-        expect(antBounds.some(bounds => overlaps(lane, bounds, 0))).toBe(false)
-      }
-    }
+    expect(race.finished).toBe(true)
   })
 
-  it('uses each picnic prop’s visible alpha bounds for its circle or oriented box', () => {
-    const { props, solids } = buildTrack(footprints)
-    const round: Partial<Record<PropId, number>> = {
-      plate: 65.5, cup: 32.5, bottle_cap: 10.5, salt_shaker: 12.5,
-    }
-    const boxed: Partial<Record<PropId, [number, number]>> = {
-      basket: [109.5, 102.5], ketchup: [11, 33], mustard: [12, 33],
-      napkins: [30.5, 28], fork: [8, 48.5], sandwich: [39.5, 47.5], watermelon: [36.5, 41],
-    }
-    for (const { asset, x, y, angle } of props) {
-      if (round[asset]) {
-        expect(solids).toContainEqual({ x, y, radius: round[asset] })
-      }
-      const box = boxed[asset]
-      if (box) {
-        const [halfWidth, halfLength] = box
-        expect(solids).toContainEqual({ x, y, angle, halfWidth, halfLength })
-      }
-    }
-
-    const baskets = props.filter(({ asset }) => asset === 'basket')
-    expect(baskets).toHaveLength(8)
-    for (const [i, { x, y, angle }] of baskets.entries()) {
-      const [halfWidth, halfLength] = boxed.basket!
-      const extentX = Math.abs(Math.cos(angle)) * halfWidth + Math.abs(Math.sin(angle)) * halfLength
-      const extentY = Math.abs(Math.sin(angle)) * halfWidth + Math.abs(Math.cos(angle)) * halfLength
-      expect(x - extentX).toBeGreaterThanOrEqual(0)
-      expect(y - extentY).toBeGreaterThanOrEqual(0)
-      expect(x + extentX).toBeLessThanOrEqual(TABLE_WIDTH)
-      expect(y + extentY).toBeLessThanOrEqual(TABLE_HEIGHT)
-      for (const other of baskets.slice(i + 1)) {
-        expect(overlaps({ x, y, angle, halfWidth, halfLength }, { ...other, halfWidth, halfLength }, 0)).toBe(false)
-      }
-    }
+  it('uses the scaled visible bounds of rotated solid props and skips scenery collisions', () => {
+    const definition = selectTrack('picnic')
+    const track = new GameTrack({ ...definition, obstacles: [], props: [
+      { type: 'ketchup', x: 400, y: 400, rotation: Math.PI / 2, scale: 2, solid: true },
+      { type: 'plate', x: 600, y: 400, rotation: 0, scale: 2, solid: false },
+    ] })
+    const { ketchup } = footprints
+    const { props, solids } = track.build({ ...footprints, ketchup: { ...ketchup, width: ketchup.width + 4 } })
+    expect(props).toHaveLength(2)
+    expect(solids).toEqual([{ x: 400, y: 396, angle: Math.PI / 2, halfWidth: 22, halfLength: 66 }])
   })
 
   it('trims transparent margins from a stacked prop’s footprint bitmap', () => {
     const { coin } = footprints
     const footprint = new Uint8Array(coin.sliceWidth * coin.sliceHeight)
     footprint.fill(1, coin.sliceWidth, footprint.length - coin.sliceWidth)
-    const { props, solids } = buildTrack({ ...footprints, coin: { ...coin, footprint } })
-    const { x, y } = props.find(({ asset }) => asset === 'coin')!
-    expect(solids).toContainEqual({ x, y, radius: 8 })
+    const track = new GameTrack({ ...defaultTrack.definition, obstacles: [],
+      props: [{ type: 'coin', x: 400, y: 400, rotation: 0, scale: 1, solid: true }] })
+    const { props: [{ x, y, scale }], solids } = track.build({ coin: { ...coin, footprint } })
+    expect(solids).toContainEqual({ x, y, radius: 8 * scale })
   })
 
-  it('rotates the center offset of a sprite with asymmetric padding', () => {
-    const { ketchup } = footprints
-    const { props, solids } = buildTrack({ ...footprints, ketchup: { ...ketchup, width: ketchup.width + 4 } })
-    const bottle = props.find(({ asset, x }) => asset === 'ketchup' && x === 2520)!
-    const { x, y, angle } = bottle
-    expect(solids).toContainEqual({
-      x: x - 2 * Math.cos(angle), y: y - 2 * Math.sin(angle), angle,
-      halfWidth: 11, halfLength: 33,
-    })
+  it('generates animated Picnic ants clear of props and the road', () => {
+    const { props, solids } = defaultTrack.build(footprints)
+    const ants = props.filter(({ asset }) => asset === 'ant' || asset === 'ant_walk')
+    expect(ants.length).toBeGreaterThan(20)
+    const bounds = ants.map(ant => antPlacementBounds(ant, footprints[ant.asset as 'ant' | 'ant_walk']))
+    for (const [i, bound] of bounds.entries()) {
+      expect(solids.some(solid => overlaps(bound, solid, 0))).toBe(false)
+      expect(bounds.slice(0, i).some(other => overlaps(bound, other, 0))).toBe(false)
+      expect(defaultTrack.project(bound).error).toBeGreaterThan((bound.radius + defaultTrack.definition.halfWidth) ** 2)
+    }
   })
 
-  it('keeps the scattered scenery and adds collidable in-lane challenges only when enabled', () => {
-    const normal = buildTrack(footprints)
-    const challenge = buildTrack(footprints, { OBSTACLES: true })
-    expect(challenge.props.slice(0, normal.props.length)).toEqual(normal.props)
-    expect(challenge.solids.slice(0, normal.solids.length)).toEqual(normal.solids)
-    const extras = challenge.solids.slice(normal.solids.length)
-    expect(extras).toHaveLength(6)
-    for (const extra of extras) {
-      expect(route.some(point => overlaps({ ...point, radius: 6 }, extra, 0))).toBe(true)
-      expect(overlaps({ ...spawn, radius: TRACK_HALF_WIDTH }, extra, 0)).toBe(false)
+  it('launches and lands a fast car crossing the Breakfast ramp', () => {
+    const track = new GameTrack(selectTrack('breakfast'))
+    const jump = track.definition.gimmicks?.find(g => g.type === 'jump')
+    if (!jump || jump.type !== 'jump') throw new Error('Missing ramp')
+    const start = jump.at * track.length
+    const effects = new TrackEffects(track)
+    const car = new Car(undefined, track)
+    car.velocity.x = 200
+    const move = (distance: number, previous: number) => {
+      car.position = track.sampleRoute(distance)
+      effects.step(car, track.sampleRoute(previous), distance, 0)
     }
-    for (const ant of normal.props.filter(({ asset }) => asset === 'ant' || asset === 'ant_walk')) {
-      const bounds = antPlacementBounds(ant, footprints[ant.asset])
-      expect(extras.some(extra => overlaps(bounds, extra, 0))).toBe(false)
-    }
-    expect(TRACK_CONFIG.OBSTACLES).toBe(false)
+    move(start + 1, start - 1)
+    move(start + jump.length / 2, start + 1)
+    expect(car.airHeight).toBeCloseTo(28)
+    move(start + jump.length + 1, start + jump.length / 2)
+    expect(car.airHeight).toBe(0)
+    expect(car.surfaceGrip).toBe(1)
   })
 
-  it('crosses the gates in order each lap and finishes after three laps', () => {
-    const race = new Race(gates, null)
-    let previous: Point = spawn
-    for (let lap = 0; lap < 3; lap++) {
-      const passed: number[] = []
-      for (const point of [...route.slice(lap === 0 ? 4 : 1), route[0]]) {
-        const before = race.checkpoint
-        race.step(previous, point, 16)
-        if (race.checkpoint > before) passed.push(race.checkpoint)
-        previous = point
-      }
-      expect(passed).toEqual(gates.slice(1).map((_, i) => i + 1))
-      expect(race.lapTimesMs).toHaveLength(lap + 1)
-      expect(race.checkpoint).toBe(0)
-      expect(race.lap).toBe(Math.min(lap + 2, 3))
-      expect(race.finished).toBe(lap === 2)
-    }
+  it('gives the Picnic boost only to a car crossing its marked lane', () => {
+    const track = defaultTrack
+    const boost = track.definition.gimmicks?.find(g => g.type === 'boost')
+    if (!boost) throw new Error('Missing boost pad')
+    const effects = new TrackEffects(track)
+    const car = new Car()
+    const start = boost.at * track.length
+    car.position = track.sampleRoute(start + 1, 40)
+    effects.step(car, track.sampleRoute(start - 1, 40), start + 1, 40 ** 2)
+    expect(car.trackBoostTimer).toBe(0)
+    const regularCap = car.speedCap
+    car.position = track.sampleRoute(start + 1, boost.lane)
+    effects.step(car, track.sampleRoute(start - 1, boost.lane), start + 1, (boost.lane ?? 0) ** 2)
+    expect(car.trackBoostTimer).toBeGreaterThan(0)
+    expect(car.speedCap).toBeGreaterThan(regularCap)
+  })
+
+  it('slows cars overhanging the ruler bridge and restores speed back on the road', () => {
+    const track = new GameTrack(selectTrack('workbench'))
+    const bridge = track.definition.gimmicks?.find(g => g.type === 'narrow')
+    if (!bridge) throw new Error('Missing bridge')
+    const effects = new TrackEffects(track)
+    const car = new Car(undefined, track)
+    const distance = track.length * (bridge.from + bridge.to) / 2
+    const offset = bridge.halfWidth + 15
+    car.position = track.sampleRoute(distance, offset)
+    effects.step(car, car.position, distance, offset ** 2)
+    expect(car.surfaceSpeedScale).toBeLessThan(1)
+    car.position = track.sampleRoute(distance)
+    effects.step(car, car.position, distance, 0)
+    expect(car.surfaceSpeedScale).toBe(1)
+  })
+
+  it('applies low grip inside the Bathroom soap spill and restores grip when leaving', () => {
+    const track = new GameTrack(selectTrack('bathroom'))
+    const slick = track.definition.gimmicks?.find(g => g.type === 'slick')
+    if (!slick) throw new Error('Missing soap spill')
+    const effects = new TrackEffects(track)
+    const car = new Car(undefined, track)
+    const center = slick.polygon.reduce(({ x, y }, point) =>
+      ({ x: x + point.x / slick.polygon.length, y: y + point.y / slick.polygon.length }), { x: 0, y: 0 })
+    car.position = center
+    effects.step(car, center, 0, 0)
+    expect(car.surfaceGrip).toBeLessThan(1)
+    car.position = track.spawn
+    effects.step(car, center, 0, 0)
+    expect(car.surfaceGrip).toBe(1)
   })
 })

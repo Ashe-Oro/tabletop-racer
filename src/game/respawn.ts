@@ -2,27 +2,28 @@ import type { Car } from './car'
 import { CAR_LENGTH } from './cars'
 import type { Point } from './geometry'
 import type { Race } from './race'
-import { route, TABLE_HEIGHT, TABLE_WIDTH } from './track'
+import { defaultTrack } from './track'
+import type { GameTrack } from './track'
 
 const EDGE = 80
 const MAX_ROUTE_DISTANCE = 280
 const CLEARANCE = CAR_LENGTH + 2
 const TIMER_EPSILON = 1e-9
 
-function isOffTrack({ x, y }: Point) {
-  return x < EDGE || x > TABLE_WIDTH - EDGE || y < EDGE || y > TABLE_HEIGHT - EDGE
-    || !route.some(point => (point.x - x) ** 2 + (point.y - y) ** 2 <= MAX_ROUTE_DISTANCE ** 2)
-}
-
 export class Respawn {
   count = 0
   private offTrackTime = 0
   private stalledTime = 0
 
-  constructor(private readonly car: Car, private readonly race: Race) {}
+  constructor(private readonly car: Car, private readonly race: Race,
+    private readonly track: GameTrack = defaultTrack) {}
 
-  shouldRespawn(dt: number, throttleApplied: boolean) {
-    this.offTrackTime = isOffTrack(this.car.position) ? this.offTrackTime + dt : 0
+  shouldRespawn(dt: number, throttleApplied: boolean, routeError = this.track.project(this.car.position).error) {
+    const { x, y } = this.car.position
+    const { table: { width, height }, respawnDistance = MAX_ROUTE_DISTANCE } = this.track.definition
+    const offTrack = x < EDGE || x > width - EDGE || y < EDGE || y > height - EDGE
+      || routeError > respawnDistance ** 2
+    this.offTrackTime = offTrack ? this.offTrackTime + dt : 0
     this.stalledTime = throttleApplied && this.car.speed < 18 ? this.stalledTime + dt : 0
     return this.offTrackTime >= 2 - TIMER_EPSILON || this.stalledTime >= 2.5 - TIMER_EPSILON
   }

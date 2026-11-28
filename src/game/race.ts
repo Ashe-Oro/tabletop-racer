@@ -84,8 +84,12 @@ export class Race {
   }
 }
 
-export function readBestLap(storage: Pick<Storage, 'getItem'>): number | null {
-  const ms = Number(storage.getItem(BEST_LAP_KEY))
+export function bestLapKey(trackId: string) {
+  return trackId === 'picnic' ? BEST_LAP_KEY : `tabletop_racer_${trackId}_best_lap_ms`
+}
+
+export function readBestLap(storage: Pick<Storage, 'getItem'>, key = BEST_LAP_KEY): number | null {
+  const ms = Number(storage.getItem(key))
   return Number.isSafeInteger(ms) && ms > 0 ? ms : null
 }
 

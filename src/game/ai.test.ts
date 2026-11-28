@@ -5,7 +5,10 @@ import { Car } from './car'
 import { cars } from './cars'
 import type { Solid } from './collision'
 import { Race } from './race'
-import { buildTrack, gates, gridSlot, projectRoute, sampleRoute } from './track'
+import { defaultTrack } from './track'
+
+const { gates } = defaultTrack
+const { solids } = defaultTrack.build(footprints)
 
 const dt = 1 / 120
 
@@ -15,7 +18,7 @@ function drive(car: Car, controller: RivalController, race: Race, solids: readon
   let reversed = false
   for (let i = 0; i < seconds / dt && !race.finished; i++) {
     const from = { ...car.position }
-    const controls = controller.controls(car, projectRoute(car.position), dt, solids, [])
+    const controls = controller.controls(car, defaultTrack.projectRoute(car.position), dt, solids, [])
     reversed ||= controls.throttle === -1 && car.speed < 60
     car.step(dt, controls, solids)
     race.step(from, car.position, dt * 1000)
@@ -28,13 +31,12 @@ function drive(car: Car, controller: RivalController, race: Race, solids: readon
 describe('rival driving', () => {
   it('drives the player through a clean lap at half speed', () => {
     const car = new Car()
-    const { heading, ...position } = gridSlot(2)
+    const { heading, ...position } = defaultTrack.gridSlot(2)
     car.position = position
     car.heading = heading
     car.baseSpeedScale = 0.5
     const race = new Race(gates, null, 1)
-    const { solids } = buildTrack(footprints)
-    const { reversed } = drive(car, new RivalController(2, false), race, solids, 70)
+    const { reversed } = drive(car, new RivalController(2, false), race, solids, 235)
     expect(race.finished).toBe(true)
     expect(car.collisions).toBe(0)
     expect(reversed).toBe(false)
@@ -42,23 +44,23 @@ describe('rival driving', () => {
   })
 
   it.each(cars.map((spec, index) => ({ spec, index })))('finishes three brisk laps at neutral pace with $spec.name', ({ spec, index }) => {
-    const { heading, ...position } = gridSlot(index)
+    const { heading, ...position } = defaultTrack.gridSlot(index)
     const car = new Car(spec)
     car.position = position
     car.heading = heading
     const race = new Race(gates, null)
-    const { solids } = buildTrack(footprints)
-    const { maxStall } = drive(car, new RivalController(index, false), race, solids, 135)
+    const { maxStall } = drive(car, new RivalController(index, false), race, solids, 335)
     expect(race.lapTimesMs).toHaveLength(3)
-    expect(Math.max(...race.lapTimesMs)).toBeLessThan(45_000)
+    expect(Math.max(...race.lapTimesMs)).toBeLessThan(111_000)
     expect(maxStall).toBeLessThan(3)
   })
 
   it.each([0, 1, 2])('completes the obstacle configuration without a prolonged stall (driver %i)', index => {
-    const { solids } = buildTrack(footprints, { OBSTACLES: true })
+    const obstacles = [0.02, 0.21, 0.36, 0.52, 0.71, 0.88].map(at =>
+      ({ ...defaultTrack.sampleRoute(at * defaultTrack.length), radius: 28 }))
     const car = new Car()
     const race = new Race(gates, null)
-    const { maxStall } = drive(car, new RivalController(index, false), race, solids, 45)
+    const { maxStall } = drive(car, new RivalController(index, false), race, [...solids, ...obstacles], 125)
     expect(race.lapTimesMs).toHaveLength(1)
     expect(maxStall).toBeLessThan(3)
   })
@@ -66,8 +68,8 @@ describe('rival driving', () => {
   it('routes around an obstacle in its preferred lane', () => {
     const car = new Car()
     const race = new Race(gates, null)
-    const obstacle = { ...sampleRoute(250, -23), radius: 26 }
-    drive(car, new RivalController(0, false), race, [obstacle], 45)
+    const obstacle = { ...defaultTrack.sampleRoute(250, -23), radius: 26 }
+    drive(car, new RivalController(0, false), race, [obstacle], 125)
     expect(race.lapTimesMs).toHaveLength(1)
     expect(car.collisions).toBe(0)
   })
@@ -75,8 +77,8 @@ describe('rival driving', () => {
   it('reverses out of a blockade and goes on to complete a lap', () => {
     const car = new Car()
     const race = new Race(gates, null)
-    const obstacle = { x: car.position.x + 20, y: car.position.y, angle: 0, halfWidth: 6, halfLength: 62 }
-    const { maxStall, reversed } = drive(car, new RivalController(0, false), race, [obstacle], 45)
+    const obstacle = { x: car.position.x + 20 * Math.cos(car.heading), y: car.position.y + 20 * Math.sin(car.heading), angle: car.heading, halfWidth: 6, halfLength: 62 }
+    const { maxStall, reversed } = drive(car, new RivalController(0, false), race, [obstacle], 125)
     expect(reversed).toBe(true)
     expect(race.lapTimesMs).toHaveLength(1)
     expect(maxStall).toBeLessThan(3)

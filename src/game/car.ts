@@ -2,7 +2,8 @@ import { boxContact, circleContact, resolveContact, tableContacts } from './coll
 import type { Solid } from './collision'
 import { clamp, dot } from './geometry'
 import type { Point } from './geometry'
-import { spawn, TABLE_HEIGHT, TABLE_WIDTH } from './track'
+import { defaultTrack } from './track'
+import type { GameTrack } from './track'
 import { CAR_AXLE, CAR_RADIUS, WHEEL_CENTERS, cars } from './cars'
 import type { CarSpec } from './cars'
 
@@ -15,6 +16,7 @@ const CONTACT_STEERING = 1.7
 const CONTACT_STEERING_GRACE = 0.06
 export const NITRO_MULTIPLIER = 1.45
 const NITRO_FADE = 0.45
+export const TRACK_BOOST_MULTIPLIER = 1.18
 
 export interface Controls {
   throttle: number
@@ -23,9 +25,9 @@ export interface Controls {
 }
 
 export class Car {
-  position = { x: spawn.x, y: spawn.y }
+  position: Point
   velocity: Point = { x: 0, y: 0 }
-  heading = spawn.heading
+  heading: number
   bump = 0
   collisions = 0
   slip = 0
@@ -40,16 +42,25 @@ export class Car {
   /** Seconds during which item hits are ignored, so one hazard cannot chain-stun a car. */
   hitGrace = 0
   respawnBlink = 0
+  airHeight = 0
+  surfaceGrip = 1
+  surfaceSpeedScale = 1
+  trackBoostTimer = 0
   private contactCooldown = 0
   private contactSteeringTime = 0
   readonly axle = CAR_AXLE
   readonly radius = CAR_RADIUS
 
-  constructor(public spec: CarSpec = cars[0]) {}
+  constructor(public spec: CarSpec = cars[0], private readonly track: GameTrack = defaultTrack) {
+    const { x, y, heading } = track.spawn
+    this.position = { x, y }
+    this.heading = heading
+  }
 
   get speed() { return Math.hypot(this.velocity.x, this.velocity.y) }
   get speedCap() {
-    return TOP_SPEED * this.baseSpeedScale * this.speedScale * (this.boostTimer > 0 ? this.boostMultiplier : 1)
+    return TOP_SPEED * this.baseSpeedScale * this.speedScale * this.surfaceSpeedScale
+      * (this.trackBoostTimer > 0 ? TRACK_BOOST_MULTIPLIER : 1) * (this.boostTimer > 0 ? this.boostMultiplier : 1)
       // The nitro cap fades out over its last moments so speed tapers instead of snapping back.
       * (1 + (NITRO_MULTIPLIER - 1) * clamp(this.nitroTimer / NITRO_FADE, 0, 1))
   }
@@ -62,6 +73,8 @@ export class Car {
     this.drifting = false
     this.slip = this.bump = this.spinTimer = this.nitroTimer = this.hitGrace = 0
     this.contactCooldown = this.contactSteeringTime = 0
+    this.airHeight = this.trackBoostTimer = 0
+    this.surfaceGrip = this.surfaceSpeedScale = 1
     this.respawnBlink = 1
   }
 
@@ -99,6 +112,7 @@ export class Car {
     this.contactCooldown = Math.max(0, this.contactCooldown - dt)
     this.contactSteeringTime = Math.max(0, this.contactSteeringTime - dt)
     const speedCap = this.speedCap
+    this.trackBoostTimer = Math.max(0, this.trackBoostTimer - dt)
     this.nitroTimer = Math.max(0, this.nitroTimer - dt)
     this.hitGrace = Math.max(0, this.hitGrace - dt)
     this.boostTimer = Math.max(0, this.boostTimer - dt)
@@ -117,7 +131,8 @@ export class Car {
     const steering = (steerSpeed === 0
       ? Math.sign(controls.throttle) * (this.contactSteeringTime > 0 ? CONTACT_STEERING : LOW_SPEED_STEERING)
       : clamp(steerSpeed / (FULL_STEERING_SPEED - STEERING_DEADBAND), -1, 1)) * (1 - 0.31 * speedRatio)
-    this.heading += controls.steer * steering * (controls.handbrake ? 4.8 : 3.6) * this.spec.handling * dt
+    const steeringRate = (controls.handbrake ? 4.8 : 3.6) * (this.airHeight > 0 ? 0.42 : 1)
+    this.heading += controls.steer * steering * steeringRate * this.spec.handling * dt
 
     forward.x = Math.cos(this.heading)
     forward.y = Math.sin(this.heading)
@@ -141,7 +156,7 @@ export class Car {
     longitudinal = clamp(longitudinal, -95, speedCap)
     const cornering = Math.abs(controls.steer) * speedRatio
     const grip = controls.handbrake ? 1.8 : 16 - 3 * cornering
-    lateral *= Math.exp(-grip * dt)
+    lateral *= Math.exp(-grip * this.surfaceGrip * dt)
     this.slip = lateral
     this.drifting = Math.abs(lateral) > 21 && Math.abs(longitudinal) > 38
     this.velocity.x = forward.x * longitudinal + right.x * lateral
@@ -149,6 +164,7 @@ export class Car {
     this.position.x += this.velocity.x * dt
     this.position.y += this.velocity.y * dt
 
+    const { width, height } = this.track.definition.table
     let impact = 0
     for (let pass = 0; pass < 2; pass++) {
       for (const offset of WHEEL_CENTERS) {
@@ -167,7 +183,7 @@ export class Car {
           body.x = this.position.x + offset * forward.x
           body.y = this.position.y + offset * forward.y
         }
-        for (const contact of tableContacts(body, TABLE_WIDTH, TABLE_HEIGHT)) {
+        for (const contact of tableContacts(body, width, height)) {
           impact = Math.max(impact, resolveContact(this.position, this.velocity, contact))
         }
       }

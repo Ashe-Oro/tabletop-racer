@@ -8,12 +8,14 @@ import {
   itemIds, pickupSpots, rollItem, routeIsStraight, shouldUseItem,
 } from './items'
 import type { ItemId } from './items'
-import { ROUTE_LENGTH, TABLE_HEIGHT, TABLE_WIDTH, buildTrack, projectRoute } from './track'
+import { defaultTrack } from './track'
+
+const { width: tableWidth, height: tableHeight } = defaultTrack.definition.table
 
 const dt = 1 / 120
 const forward = { throttle: 1, steer: 0, handbrake: false }
 const idle = { throttle: 0, steer: 0, handbrake: false }
-const { solids } = buildTrack(footprints)
+const { solids } = defaultTrack.build(footprints)
 
 /** A deterministic stream so rolls are repeatable. */
 function sequence(...values: number[]) {
@@ -43,17 +45,18 @@ function run(items: ItemSystem, cars: Car[], seconds: number, controls = idle, m
 }
 
 // An open patch of cloth well away from the props, for physics-only checks.
-const OPEN = { x: 2100, y: 2500 }
+const { x, y } = defaultTrack.spawn
+const OPEN = { x, y }
 
 describe('pickup spots', () => {
-  it('places three rows-of-three across the lane, on the table and clear of every prop', () => {
+  it('places eleven rows-of-three across the lane, on the table and clear of every prop', () => {
     const spots = pickupSpots(Math.random)
-    expect(spots).toHaveLength(15)
+    expect(spots).toHaveLength(33)
     for (const spot of spots) {
       expect(spot.x).toBeGreaterThan(0)
       expect(spot.y).toBeGreaterThan(0)
-      expect(spot.x).toBeLessThan(TABLE_WIDTH)
-      expect(spot.y).toBeLessThan(TABLE_HEIGHT)
+      expect(spot.x).toBeLessThan(tableWidth)
+      expect(spot.y).toBeLessThan(tableHeight)
       const probe = { ...spot, radius: 14 }
       expect(solids.some(solid => 'radius' in solid ? circleContact(probe, solid) : boxContact(probe, solid))).toBe(false)
     }
@@ -61,8 +64,8 @@ describe('pickup spots', () => {
 
   it('keeps every pickup row away from the start/finish line', () => {
     for (const spot of pickupSpots(Math.random)) {
-      const distance = projectRoute(spot)
-      expect(Math.min(distance, ROUTE_LENGTH - distance)).toBeGreaterThan(600)
+      const distance = defaultTrack.projectRoute(spot)
+      expect(Math.min(distance, defaultTrack.length - distance)).toBeGreaterThan(600)
     }
   })
 
@@ -334,7 +337,7 @@ describe('AI item use', () => {
   })
 
   it('finds both straights and corners on the circuit', () => {
-    const samples = Array.from({ length: 60 }, (_, i) => routeIsStraight(i / 60 * ROUTE_LENGTH))
+    const samples = Array.from({ length: 60 }, (_, i) => routeIsStraight(i / 60 * defaultTrack.length))
     expect(samples).toContain(true)
     expect(samples).toContain(false)
   })
