@@ -32,7 +32,7 @@ describe('landscape steering', () => {
   })
 
   it.each([90, 270])('uses screen-relative readings at angle %i and keeps the axis locked while driving', angle => {
-    const mapping = new TiltMapping()
+    const mapping = new TiltMapping(true)
     const screen = { landscape: true, angle }
     const neutral = mapping.read(screen, 35, 0)!
     for (const edge of [-1, 1]) {
@@ -53,7 +53,7 @@ describe('landscape steering', () => {
   })
 
   it('keeps a calibrated axis through ambiguous near-flat countdown readings', () => {
-    const mapping = new TiltMapping()
+    const mapping = new TiltMapping(true)
     const screen = { landscape: true, angle: 0 }
     expect(mapping.read(screen, 0, 0.1, true)?.axis).toBe('+beta')
     expect(mapping.read(screen, 0, 35, true)?.axis).toBe('-beta')
@@ -63,7 +63,7 @@ describe('landscape steering', () => {
   })
 
   it('uses partial samples when the selected steering component is available', () => {
-    const mapping = new TiltMapping()
+    const mapping = new TiltMapping(true)
     const landscape = { landscape: true, angle: 270 }
     expect(mapping.read(landscape, null, null)).toBeNull()
     expect(mapping.read(landscape, 18, null)!.roll).toBeCloseTo(-18)
@@ -77,7 +77,7 @@ describe('landscape steering', () => {
   })
 
   it('reselects at calibration or rotation and ignores unusable samples', () => {
-    const mapping = new TiltMapping()
+    const mapping = new TiltMapping(true)
     const primary = { landscape: true, angle: 90 }
     expect(mapping.read(primary, null, 25)).toBeNull()
     expect(mapping.read(primary, 20, NaN)).toBeNull()
@@ -96,18 +96,27 @@ describe('landscape steering', () => {
     expect(tiltTarget(22, 0, 'low')).toBeLessThan(1)
   })
 
-  it('averages the last 300 ms at GO and smooths the calibrated target over 60 ms', () => {
+  it.each([0, -3, -1, 2, 3])('stops steering immediately on returning to %i°', roll => {
     const input = new MobileInput()
-    for (const [time, roll] of [[0, 70], [1.7, 4], [1.8, 8], [1.95, 6]]) {
+    expect(input.neutral).toBe(0)
+    for (const side of [-1, 1]) {
+      input.roll = side * 18
+      const target = tiltTarget(input.roll, 0, 'normal')
+      expect(target * side).toBeGreaterThan(0.5)
+      for (let frame = 0; frame < 120; frame++) {
+        expect(input.controls(1 / 120).steer).toBe(target)
+      }
       input.roll = roll
-      input.sampleNeutral(time)
+      expect(input.controls(1 / 120).steer).toBe(0)
     }
+  })
+
+  it('ignores countdown requests to center at the current roll', () => {
+    const input = new MobileInput()
+    input.roll = -18
     input.center(true)
-    expect(input.neutral).toBe(6)
-    input.roll += 22
-    expect(input.controls(0.06).steer).toBeCloseTo(1 - Math.exp(-1))
-    input.center()
-    expect(input.controls(0.06).steer).toBe(0)
+    expect(input.neutral).toBe(0)
+    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
   })
 
   it('isolates gas, fallback steering and one-shot item pointers', () => {

@@ -61,6 +61,8 @@ export class TiltMapping {
   private axis: TiltAxis = '+gamma'
   private pitchCosine = 1
 
+  constructor(private readonly detectScreenRelative = false) {}
+
   read(screen: TiltScreen, beta: number | null, gamma: number | null, calibrating = false) {
     if ((beta !== null && !Number.isFinite(beta)) || (gamma !== null && !Number.isFinite(gamma))) return null
     const turn = screenTurn(screen)
@@ -80,7 +82,7 @@ export class TiltMapping {
       // At neutral the left and right screen edges are level. The downhill
       // component identifies the coordinate convention when the phone is pitched.
       const margin = Math.sin(12 * rad)
-      if (Math.abs(bottom) > Math.abs(right) + margin) axis = '+gamma'
+      if (this.detectScreenRelative && Math.abs(bottom) > Math.abs(right) + margin) axis = '+gamma'
       else if (Math.abs(right) > Math.abs(bottom) + margin) {
         // Without orientation metadata, the raised top edge identifies the turn.
         axis = turn === 270 || (turn === 'landscape' && right > 0) ? '-beta' : '+beta'
@@ -106,7 +108,6 @@ export function tiltTarget(roll: number, neutral: number, sensitivity: Sensitivi
 
 export class MobileInput {
   private readonly pointers = new Map<number, Thumb>()
-  private calibration: { time: number, roll: number }[] = []
   private driveSource?: 'keyboard' | 'gas'
   private itemPending = false
   roll = 0
@@ -139,25 +140,19 @@ export class MobileInput {
     return pending
   }
 
-  sampleNeutral(time: number) {
-    this.calibration = this.calibration.filter(entry => entry.time >= time - 0.3)
-    this.calibration.push({ time, roll: this.roll })
-  }
-
   center(useCountdown = false) {
-    this.neutral = useCountdown && this.calibration.length
-      ? this.calibration.reduce((sum, sample) => sum + sample.roll, 0) / this.calibration.length : this.roll
-    this.calibration = []
-    this.steer = 0
+    if (useCountdown) return
+    this.neutral = this.roll
+    this.target = this.steer = 0
   }
 
   useKeyboard() { this.driveSource = 'keyboard' }
   resetDriveSource() { this.driveSource = undefined }
 
-  controls(dt: number, keyboard: Controls = { steer: 0, throttle: 0, handbrake: false }, drivingKeyHeld = false): Controls {
+  controls(_dt: number, keyboard: Controls = { steer: 0, throttle: 0, handbrake: false }, drivingKeyHeld = false): Controls {
     this.target = this.fallback ? Number(this.held('right')) - Number(this.held('left'))
       : tiltTarget(this.roll, this.neutral, this.sensitivity)
-    this.steer += (this.target - this.steer) * -Math.expm1(-dt / 0.06)
+    this.steer = this.target
     const gas = this.held('gas')
     if (gas && !drivingKeyHeld) this.driveSource = 'gas'
     this.lastControls = drivingKeyHeld || this.driveSource === 'keyboard' ? keyboard

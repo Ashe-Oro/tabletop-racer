@@ -14,6 +14,7 @@ interface Stream {
 
 const startupMs = 1000
 const staleMs = 700
+const siteMotionHelp = 'In Chrome or Brave, tap the lock/tune icon > Site settings > Motion sensors > Allow, then reload. Brave users can also disable Shields for this site or switch to Chrome.'
 
 function readScreen() {
   return {
@@ -29,7 +30,12 @@ function ios() {
 }
 
 export class TiltSensor {
-  private readonly mapping = { deviceorientation: new TiltMapping(), deviceorientationabsolute: new TiltMapping() }
+  // Some iOS orientation streams already use screen axes. Device-frame streams
+  // with a known screen turn need no pose-based choice of steering axis.
+  private readonly mapping = {
+    deviceorientation: new TiltMapping(ios()),
+    deviceorientationabsolute: new TiltMapping(ios()),
+  }
   private readonly streams: Record<Source, Stream> = {
     deviceorientation: { events: 0, nulls: 0 }, deviceorientationabsolute: { events: 0, nulls: 0 },
     devicemotion: { events: 0, nulls: 0 }, GravitySensor: { events: 0, nulls: 0 }, Accelerometer: { events: 0, nulls: 0 },
@@ -51,7 +57,7 @@ export class TiltSensor {
   }
   private motionSign?: number
   private active?: Source
-  private previous?: { source: Source, turn: Roll['turn'], axis: string }
+  private receivedReading = false
   private startedAt?: number
   private wakeAt = Infinity
   private timer?: number
@@ -170,13 +176,9 @@ export class TiltSensor {
       return sample && now - sample.time < staleMs
     })
     if (this.active) {
-      const { roll, axis, turn, time } = this.streams[this.active].sample!
+      const { roll, time } = this.streams[this.active].sample!
       this.input.roll = roll
-      // All sources report the same physical roll. Preserve a driver's tilt
-      // through handoff; recenter only on initial acquisition or axis change.
-      if (!this.previous || this.previous.turn !== turn ||
-          (this.previous.source === this.active && this.previous.axis !== axis)) this.input.center()
-      this.previous = { source: this.active, turn, axis }
+      this.receivedReading = true
       this.wake(time + staleMs)
     }
     this.status()
@@ -203,21 +205,21 @@ export class TiltSensor {
       const denied = this.requestDenied ? 'permission API said denied'
         : this.generic.permissions.accelerometer === 'denied' ? 'permissions.query(accelerometer)=denied'
         : sensorDenial?.join(' ') ?? ''
-      const silent = performance.now() - (this.startedAt ?? Infinity) >= startupMs || !!this.previous
+      const silent = performance.now() - (this.startedAt ?? Infinity) >= startupMs || this.receivedReading
       if (denied) {
         this.reason = denied
         message = ios()
           ? 'Motion sensors are blocked for this site. Check Settings > Safari > Motion & Orientation Access, then reload and tap Allow. Use the arrows for now.'
-          : 'Motion sensors are blocked for this site. In Chrome: tap the lock/tune icon next to the address bar > Permissions (or Site settings) > Motion sensors > Allow, then reload.'
+          : 'Motion sensors are blocked for this site. ' + siteMotionHelp
       } else if (this.needsTap) {
         this.reason = 'requestPermission ' + this.permission
         message = 'Motion access needs a tap. Open Pause and tap Re-centre tilt to retry. Use the arrows for now.'
       } else {
         this.reason = this.permission.startsWith('threw') ? 'requestPermission ' + this.permission
-          : this.previous ? 'no fresh readings for 700 ms' : silent ? 'no events 1s after start' : 'waiting for readings'
+          : this.receivedReading ? 'no fresh readings for 700 ms' : silent ? 'no events 1s after start' : 'waiting for readings'
         if (silent) message = ios()
           ? 'No motion readings from this device. Reload Safari and tap Allow if asked. Use the arrows for now.'
-          : 'No motion readings from this device. Check Chrome > Site settings > Motion sensors is Allowed, then reload. Use the arrows for now.'
+          : 'No motion readings from this device. ' + siteMotionHelp + ' Use the arrows for now.'
       }
     }
     if (this.message !== message || wasFallback !== this.input.fallback) {
@@ -228,17 +230,7 @@ export class TiltSensor {
 
   recenter() {
     if (this.needsTap && !this.active) this.request()
-    if (this.active === 'deviceorientation' || this.active === 'deviceorientationabsolute') {
-      const raw = this.streams[this.active].sample?.raw
-      if (raw && 'beta' in raw) {
-        const roll = this.mapping[this.active].read(readScreen(), raw.beta, raw.gamma, true)
-        if (roll) {
-          Object.assign(this.streams[this.active].sample!, roll)
-          this.select(performance.now())
-        }
-      }
-    }
-    this.input.center()
+    if (this.active) this.input.center()
   }
 
   debugText() {

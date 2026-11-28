@@ -337,7 +337,6 @@ async function start() {
     for (const { car } of racers) car.respawnBlink = Math.max(0, car.respawnBlink - stepSeconds)
     const wasActive = active
     if (mode === 'race') {
-      if (!active) mobile?.input.sampleNeutral(countdownElapsed)
       countdownElapsed = Math.min(4 * COUNTDOWN_BEAT, countdownElapsed + stepSeconds)
       active = countdownElapsed >= 3 * COUNTDOWN_BEAT
     } else {

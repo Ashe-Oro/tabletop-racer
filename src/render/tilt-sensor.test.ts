@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Car } from '../game/car'
 import { MobileInput } from '../game/mobile-input'
+import { MobileUI } from './mobile-ui'
 import { TiltSensor } from './tilt-sensor'
 
 const android = 'Mozilla/5.0 (Linux; Android 16; Pixel 9a) AppleWebKit/537.36 Chrome/151.0.0.0 Mobile Safari/537.36'
@@ -146,19 +147,19 @@ describe('phone tilt startup', () => {
     emit(null, null)
     await vi.advanceTimersByTimeAsync(1100)
     expect(input.fallback).toBe(true)
-    expect(status).toHaveBeenLastCalledWith(expect.stringMatching(/No motion readings.*Motion sensors.*arrows/i))
+    expect(status).toHaveBeenLastCalledWith(expect.stringMatching(/No motion readings.*Chrome.*Brave.*Motion sensors.*Allow.*reload.*arrows/i))
     expect(sensor.debugText()).toMatch(/requestPermission: absent/i)
     emit(6, -35)
     expect(status).toHaveBeenLastCalledWith(null)
     expect(input.fallback).toBe(false)
-    expect(input.controls(1).steer).toBe(0)
-    emit(-12, -35)
+    expect(input.controls(1).steer).toBeGreaterThan(0)
+    emit(-18, -35)
     expect(input.controls(1).steer).toBeLessThan(-0.5)
     expect(sensor.debugText()).toMatch(/deviceorientation 3 \(null 1\)/i)
   })
 
   it.each([
-    [android, /Motion sensors are blocked.*Chrome.*Motion sensors.*Allow.*reload/i],
+    [android, /Motion sensors are blocked.*Chrome.*Brave.*Motion sensors.*Allow.*reload/i],
     [ios, /blocked.*(Safari|reload).*Allow/i],
   ] as const)('explains an explicit denial and keeps listening (%s)', async (userAgent, message) => {
     const { sensor, status, emit, input } = phone({ requestPermission: async () => 'denied' }, { userAgent })
@@ -229,6 +230,73 @@ it.each([
 })
 
 describe('steering sources', () => {
+  it('uses device axes on Android even when the countdown starts with roll and no pitch', () => {
+    const { sensor, input, emit } = phone()
+    sensor.start()
+    emit(-18, 0)
+    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    sensor.calibrating = false
+    for (const pitch of [-35, 0, 35]) {
+      emit(0, pitch)
+      expect(input.controls(1 / 120).steer).toBe(0)
+    }
+  })
+
+  it('keeps true level when an iOS orientation stream switches to screen axes', () => {
+    const { sensor, input, emit } = phone(undefined, { userAgent: ios })
+    sensor.start()
+    emit(0, 0)
+    emit(40, -22)
+    expect(input.neutral).toBe(0)
+    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    sensor.calibrating = false
+    emit(40, 0)
+    expect(input.controls(1 / 120).steer).toBe(0)
+  })
+
+  it('keeps true level through first acquisition, a source handoff and a landscape flip', () => {
+    const { sensor, input, emit, motion, target } = phone()
+    sensor.start()
+    emit(-18, -35)
+    expect(input.neutral).toBe(0)
+    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    motion(deviceGravity(18, 90))
+    expect(input.controls(1 / 120).steer).toBeGreaterThan(0.5)
+    target.screen.orientation.angle = 270
+    motion(deviceGravity(-18, 270))
+    expect(input.neutral).toBe(0)
+    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    motion(deviceGravity(0, 270))
+    expect(input.controls(1 / 120).steer).toBe(0)
+  })
+
+  it.each([0, 8])('preserves a neutral of %i° through GO while the phone is tilted', neutral => {
+    const { sensor, input, motion } = phone()
+    sensor.start()
+    motion(deviceGravity(neutral, 90))
+    if (neutral) sensor.recenter()
+    motion(deviceGravity(-18, 90))
+    MobileUI.prototype.finishCalibration.call({ input, sensor })
+    expect(input.neutral).toBeCloseTo(neutral)
+    expect(input.controls(1 / 120).steer).toBeLessThan(-0.5)
+    motion(deviceGravity(neutral, 90))
+    expect(input.controls(1 / 120).steer).toBe(0)
+  })
+
+  it('immediately steers straight at the custom neutral set from the pause menu', () => {
+    const { sensor, input, emit } = phone()
+    sensor.start()
+    emit(0, -35)
+    sensor.calibrating = false
+    emit(10, -35)
+    sensor.recenter()
+    expect(input.neutral).toBeCloseTo(10)
+    emit(-12, -35)
+    expect(input.controls(1).steer).toBeLessThan(-0.9)
+    emit(10, -35)
+    expect(input.controls(1 / 120).steer).toBe(0)
+  })
+
   it.each([
     ['Android', 90, android, 1], ['Android', 270, android, 1],
     ['iOS', 90, ios, -1], ['iOS', 270, ios, -1],
@@ -298,8 +366,6 @@ describe('steering sources', () => {
     const initialHeading = car.heading
     sensor.start()
     emit(0, -35)
-    input.sampleNeutral(2.95)
-    input.center(true)
     sensor.calibrating = false
     input.press(7, 'gas')
     for (let step = 0; step < 60; step++) {
@@ -310,6 +376,14 @@ describe('steering sources', () => {
     }
     expect(input.steer * side).toBeGreaterThan(0.5)
     expect((car.heading - initialHeading) * side).toBeGreaterThan(0.1)
+    const heading = car.heading
+    emit(0, -35)
+    for (let step = 0; step < 30; step++) {
+      const controls = input.controls(1 / 120)
+      car.step(1 / 120, controls, [])
+      expect(car.heading).toBe(heading)
+      expect(controls).toMatchObject({ steer: 0, throttle: 1 })
+    }
   })
 })
 

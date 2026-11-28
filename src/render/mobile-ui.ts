@@ -178,12 +178,10 @@ export class MobileUI {
     this.releaseAll()
     this.input.resetDriveSource()
     this.sensor.calibrating = true
-    this.input.center()
   }
 
   finishCalibration() {
     this.sensor.calibrating = false
-    this.input.center(true)
   }
 
   draw(item: string | null, finished: boolean) {
