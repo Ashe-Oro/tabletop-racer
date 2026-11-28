@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.0 — Skins
+
+- Added a skin picker homepage at `/`. Skins are listed in `public/skins.json`; adding one means a new `<name>/index.html`, an entry in `vite.config.ts`, and a `skins.json` entry.
+- Moved the original pixel-art game to `/classic/` (`classic/index.html`). The game code is unchanged. `npm run build:single` still produces the offline `tabletop-racer.html` from it.
+- Added the **Papercraft** skin at `/papercraft/`: a three.js pop-up paper version (folded cardstock cars, die-cut picnic props, tilt-shift lens) built with the Artist's papercraft agent skill (xikhar/papercraft 0.7.0). It has 3 laps vs 3 AI cars, lap timer and car select. It does not have the 3.2.0 track items yet.
+
 ## 3.2.0 — Items
 
 - Added five pickup items in Race mode: **Nitro**, **Oil Slick**, **Bullet**, **Shotgun**, and **Bomb**. Each pickup shows its item on the track inside a turning gold ring, so you can steer toward the one you want.

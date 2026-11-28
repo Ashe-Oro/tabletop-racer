@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a1210">
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAPklEQVR42mP88uEZAymABZmjpqQFZ9+6dw1T/Na9a0wMJAKSNbCg2UjQebR3EskaGJHjYXAE63CIB0ZSkzcAit4ggjTLkMEAAAAASUVORK5CYII=">
+  <title>Tabletop Racer</title>
+</head>
+<body>
+  <main class="cabinet">
+    <header class="masthead">
+      <div class="title-group">
+        <span class="flag-mark" aria-hidden="true"></span>
+        <h1>Tabletop Racer</h1>
+      </div>
+      <div class="track-name"><span class="status-light"></span> Picnic Circuit</div>
+    </header>
+    <div class="layout">
+      <section class="play" aria-label="Race">
+        <div class="hud" aria-live="off">
+          <span class="autopilot-tag" id="autopilot" hidden>AUTOPILOT</span>
+          <div class="hud-cell"><span>Lap</span><output id="lap">01 <small id="lap-total">/ 03</small></output></div>
+          <div class="hud-cell"><span>Place</span><output id="position">—</output></div>
+          <div class="hud-cell"><span>Lap time</span><output id="time">0:00.000</output></div>
+          <div class="hud-cell hud-best"><span>Best lap</span><output id="best">—</output></div>
+          <div class="hud-cell item-cell" id="item-cell">
+            <span>Item</span>
+            <div class="item-slot"><canvas id="item-icon" width="16" height="12" aria-hidden="true"></canvas><output id="item-name">—</output></div>
+          </div>
+          <div class="hud-cell speed">
+            <span>Speed</span><output id="speed">000</output><span id="gear">FWD</span>
+            <div id="tach" role="meter" aria-label="Speed relative to forward limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+          </div>
+        </div>
+        <div class="viewport">
+          <canvas id="race" aria-label="Top-down view of the tabletop circuit"></canvas>
+          <p id="load" role="status">Loading circuit…</p>
+          <div class="countdown" id="countdown" role="img" hidden>
+            <canvas id="countdown-glyph" width="21" height="9" aria-hidden="true"></canvas>
+          </div>
+          <div class="finish" id="finish" aria-labelledby="finish-title" role="region" hidden>
+            <div class="finish-card">
+              <span class="flag-mark" aria-hidden="true"></span>
+              <h2 id="finish-title">Race complete</h2>
+              <ol id="standings" class="standings" aria-label="Race standings" hidden></ol>
+              <div class="finish-times">
+                <div><span>Total time</span><strong id="finish-total"></strong></div>
+                <div><span>Best lap</span><strong id="finish-best"></strong></div>
+              </div>
+              <button id="race-again" type="button"><kbd>R</kbd> Race Again</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <aside class="pit" aria-label="Circuit and lap records">
+        <section class="pit-section">
+          <div class="map-heading">
+            <h2>Circuit map</h2>
+            <button id="overview" type="button" aria-pressed="false">Overview</button>
+          </div>
+          <canvas id="map" width="208" height="144" aria-label="Circuit map showing racers, player heading, and next checkpoint"></canvas>
+          <div class="map-key"><span><i id="map-player"></i> You</span><span><i></i> Next gate</span></div>
+        </section>
+        <section class="pit-section">
+          <h2>Mode</h2>
+          <div class="modes" role="group" aria-label="Race mode">
+            <button id="mode-race" type="button" aria-pressed="true">Race</button>
+            <button id="mode-time-trial" type="button" aria-pressed="false">Time Trial</button>
+          </div>
+        </section>
+        <section class="pit-section garage">
+          <h2>Car</h2>
+          <output id="car-name">Stripe</output>
+          <div id="car-select" role="group" aria-label="Select car"></div>
+          <dl class="car-stats">
+            <div><dt title="Time from standstill to top speed">Accel</dt><dd id="car-accel"></dd></div>
+            <div><dt>Weight</dt><dd id="car-weight"></dd></div>
+            <div><dt>Handling</dt><dd id="car-handling"></dd></div>
+          </dl>
+        </section>
+        <section class="pit-section splits">
+          <h2>Lap splits</h2>
+          <ol id="lap-splits"></ol>
+        </section>
+        <div class="gate-status"><span>Checkpoints</span><output id="gates">—</output></div>
+      </aside>
+    </div>
+    <footer class="controls" aria-label="Keyboard controls">
+      <div><kbd>W A S D</kbd><span class="or">/</span><kbd>↑ ← ↓ →</kbd> Drive</div>
+      <div><kbd>Space</kbd><span class="or">/</span><kbd>Shift</kbd> Drift</div>
+      <div><kbd>1–4</kbd><span class="or">/</span><kbd>C</kbd> Select car</div>
+      <div><kbd>E</kbd><span class="or">/</span><kbd>Enter</kbd> Use item</div>
+      <div><kbd>T</kbd><span class="or">/</span><kbd>Backspace</kbd> Reset</div>
+      <button id="restart" type="button"><kbd>R</kbd> Restart</button>
+      <a href="/" style="color:inherit;opacity:.7;font-size:12px;text-decoration:none">‹ Skins</a>
+      <span id="version" class="version"></span>
+    </footer>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
