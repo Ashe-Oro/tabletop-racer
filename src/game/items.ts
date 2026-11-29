@@ -4,7 +4,8 @@ import { boxContact, circleContact } from './collision'
 import type { Circle, Solid } from './collision'
 import { clamp, dot } from './geometry'
 import type { Point } from './geometry'
-import { ROUTE_LENGTH, TABLE_HEIGHT, TABLE_WIDTH, sampleRoute } from './track'
+import { defaultTrack } from './track'
+import type { GameTrack } from './track'
 
 export const itemIds = ['nitro', 'oil', 'bullet', 'shotgun', 'bomb'] as const
 export type ItemId = typeof itemIds[number]
@@ -16,9 +17,6 @@ export const ITEM_NAMES: Record<ItemId, string> = {
 /** Relative odds for the item a pickup spot shows when it (re)appears. */
 const ITEM_ODDS: Record<ItemId, number> = { nitro: 3, oil: 2, bullet: 3, shotgun: 2, bomb: 2 }
 
-// Pickup rows across the lane, as fractions of a lap. The start grid and finish stay clear.
-const PICKUP_ROWS = [0.13, 0.3, 0.47, 0.64, 0.82] as const
-const PICKUP_LANES = [-50, 0, 50] as const
 export const PICKUP_RADIUS = 15
 export const PICKUP_RESPAWN = 4
 
@@ -94,11 +92,8 @@ export function rollItem(random: Random): ItemId {
   return itemIds[itemIds.length - 1]
 }
 
-export function pickupSpots(random: Random): PickupSpot[] {
-  return PICKUP_ROWS.flatMap(fraction => PICKUP_LANES.map(lane => {
-    const { x, y } = sampleRoute(fraction * ROUTE_LENGTH, lane)
-    return { x, y, item: rollItem(random), cooldown: 0 }
-  }))
+export function pickupSpots(random: Random, track = defaultTrack): PickupSpot[] {
+  return track.pickupPositions.map(({ x, y }) => ({ x, y, item: rollItem(random), cooldown: 0 }))
 }
 
 function wheels(car: Car) {
@@ -112,8 +107,8 @@ function touchesCar(point: Point, radius: number, car: Car) {
   return wheels(car).some(wheel => (wheel.x - point.x) ** 2 + (wheel.y - point.y) ** 2 < reach * reach)
 }
 
-function hitsSolid(body: Circle, solids: readonly Solid[]) {
-  return body.x < 0 || body.y < 0 || body.x > TABLE_WIDTH || body.y > TABLE_HEIGHT || solids.some(solid => {
+function hitsSolid(body: Circle, solids: readonly Solid[], { width, height }: { width: number, height: number }) {
+  return body.x < 0 || body.y < 0 || body.x > width || body.y > height || solids.some(solid => {
     const circle = 'radius' in solid
     const reach = body.radius + (circle ? solid.radius : solid.halfWidth + solid.halfLength)
     if (Math.abs(body.x - solid.x) > reach || Math.abs(body.y - solid.y) > reach) return false
@@ -145,8 +140,8 @@ export class ItemSystem {
   private readonly heldTime = new Map<Car, number>()
   readonly hits = new Map<Car, number>()
 
-  constructor(private readonly random: Random = Math.random) {
-    this.spots = pickupSpots(random)
+  constructor(private readonly random: Random = Math.random, private readonly track: GameTrack = defaultTrack) {
+    this.spots = pickupSpots(random, track)
   }
 
   itemOf(car: Car): ItemId | null {
@@ -271,7 +266,7 @@ export class ItemSystem {
       bullet.y += bullet.vy * dt
       bullet.life -= dt
       if (bullet.life <= 0) continue
-      if (hitsSolid({ x: bullet.x, y: bullet.y, radius: BULLET_RADIUS }, solids)) {
+      if (hitsSolid({ x: bullet.x, y: bullet.y, radius: BULLET_RADIUS }, solids, this.track.definition.table)) {
         this.effect('fizzle', bullet, 0.2)
         continue
       }
@@ -329,10 +324,10 @@ function relative(car: Car, other: Car) {
 }
 
 /** True when the route runs nearly straight for the next stretch from `distance`. */
-export function routeIsStraight(distance: number, length = 320) {
-  const { forward } = sampleRoute(distance)
+export function routeIsStraight(distance: number, length = 320, track = defaultTrack) {
+  const { forward } = track.sampleRoute(distance)
   for (let ahead = 80; ahead <= length; ahead += 80) {
-    if (dot(forward, sampleRoute(distance + ahead).forward) < 0.95) return false
+    if (dot(forward, track.sampleRoute(distance + ahead).forward) < 0.95) return false
   }
   return true
 }

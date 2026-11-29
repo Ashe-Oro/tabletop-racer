@@ -67,10 +67,11 @@ h1 {
   text-transform: uppercase;
   letter-spacing: .09em;
 }
-.status-light { width: 7px; height: 7px; background: var(--teal); }
+.status-light { flex: 0 0 7px; width: 7px; height: 7px; background: var(--teal); }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 224px; gap: 12px; }
 .play, .pit { border: 1px solid var(--rim); background: var(--panel); }
+.play { display: flex; flex-direction: column; }
 .hud {
   position: relative;
   display: grid;
@@ -128,6 +129,7 @@ h1 {
 #tach .lit:nth-child(n+9) { background: var(--red); }
 
 .viewport {
+  flex: 1 0 auto;
   position: relative;
   background: #241b19;
   border-top: 1px solid var(--rim);
@@ -264,7 +266,7 @@ button:hover, button:focus-visible { color: var(--cream); }
   .splits { grid-column: 1 / -1; }
   .gate-status { grid-column: 1 / -1; }
   .masthead { margin-bottom: 12px; padding-bottom: 12px; }
-  .track-name { font-size: 9px; letter-spacing: .025em; gap: 5px; }
+  .track-name { flex: 0 1 auto; font-size: 9px; letter-spacing: .025em; gap: 5px; }
   .title-group { gap: 8px; }
   .flag-mark { width: 25px; height: 20px; background-size: 10px 10px; }
 }
@@ -283,4 +285,24 @@ button:hover, button:focus-visible { color: var(--cream); }
   #gear { grid-column: 1 / -1; justify-self: start; font-size: 8px; }
   #tach { gap: 1px; }
   .finish-card .flag-mark { display: none; }
+}
+
+.track-picker h2 { margin-bottom: 8px; }
+#track-select {
+  width: 100%;
+  padding: 6px 5px;
+  border: 1px solid var(--rim);
+  background: #30241f;
+  color: var(--cream);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+#track-select:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+#track-blurb {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
 }

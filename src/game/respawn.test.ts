@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { Car } from './car'
 import { Race } from './race'
 import { Respawn } from './respawn'
-import { gates } from './track'
+import { defaultTrack } from './track'
+
+const { gates } = defaultTrack
 
 const dt = 1 / 120
 
 describe('checkpoint respawn', () => {
-  it.each([{ x: 70, y: 2500 }, { x: 2200, y: 1500 }])('recovers after two seconds off track at %o', position => {
+  it.each([{ x: 70, y: 2500 }, { x: defaultTrack.definition.table.width / 2, y: 80 }])('recovers after two seconds off track at %o', position => {
     const car = new Car()
     const race = new Race(gates, null)
     const respawn = new Respawn(car, race)

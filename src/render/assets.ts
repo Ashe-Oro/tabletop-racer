@@ -3,6 +3,8 @@ import { cars } from '../game/cars'
 import type { CarId } from '../game/cars'
 import { propIds } from '../game/track'
 import type { PropId } from '../game/track'
+import { selectTheme } from './theme'
+import type { Theme } from './theme'
 
 interface StripEntry {
   slices: number
@@ -41,12 +43,12 @@ export interface DirectionAsset extends DirectionEntry {
 }
 
 export interface FlatAsset extends SpriteEntry {
-  image: HTMLImageElement
+  image: HTMLImageElement | HTMLCanvasElement
 }
 
 export type CarAsset = StackAsset | DirectionAsset
 type PropAsset = StackAsset | FlatAsset
-export type Assets = Record<PropId, PropAsset> & Record<CarId, CarAsset>
+export type Assets = Partial<Record<PropId, PropAsset>> & Record<CarId, CarAsset>
 
 function positiveInteger(n: unknown): n is number {
   return typeof n === 'number' && Number.isSafeInteger(n) && n > 0
@@ -135,7 +137,7 @@ async function loadStack(id: string, entry: AssetEntry): Promise<StackAsset> {
   return { ...entry, type: entry.type, pixels, footprint }
 }
 
-export async function loadAssets(): Promise<Assets> {
+export async function loadAssets(ids: readonly PropId[] = propIds, theme: Theme = selectTheme(null)): Promise<Assets> {
   const manifest = await loadManifest()
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('Invalid asset manifest')
   const manifestEntries = manifest as Record<string, unknown>
@@ -155,18 +157,20 @@ export async function loadAssets(): Promise<Assets> {
     }
   })
   async function loadProp(id: PropId): Promise<PropAsset> {
+    const procedural = theme.drawProp(id)
+    if (procedural) return procedural
     const entry = validateEntry(id, manifestEntries[id])
     return entry.type === 'sprite' ? { ...entry, image: await loadImage(id, entry) } : loadStack(id, entry)
   }
-  const ant = loadProp('ant')
-  const propEntries = propIds.map(async id => {
-    if (id === 'ant') return [id, await ant] as const
+  let ant: Promise<PropAsset> | undefined
+  const propEntries = ids.map(async id => {
+    if (id === 'ant') return [id, await (ant ??= loadProp('ant'))] as const
     try {
       return [id, await loadProp(id)] as const
     } catch (error) {
       if (id !== 'ant_walk') throw error
       console.warn('Could not load "ant_walk". Falling back to "ant".', error)
-      return [id, await ant] as const
+      return [id, await (ant ??= loadProp('ant'))] as const
     }
   })
   return Object.fromEntries(await Promise.all([...propEntries, ...carEntries])) as Assets
