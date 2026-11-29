@@ -26,10 +26,9 @@
     ul { list-style: none; margin: 0; padding: 0; }
     #skins { display: grid; gap: 28px; width: min(1000px, 100%);
              grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-content: start; align-items: start; }
-    a.skin, a.track { background: var(--card); border: 3px solid var(--ink); border-radius: 6px; color: inherit; text-decoration: none;
-                      box-shadow: 6px 6px 0 var(--ink); transition: transform .12s, box-shadow .12s; overflow: hidden; }
-    a.skin { display: flex; flex-direction: column; }
-    :is(a.skin, a.track):is(:hover, :focus-visible) { transform: translate(-3px,-3px); box-shadow: 9px 9px 0 var(--red); outline: none; }
+    a.skin { display: flex; flex-direction: column; background: var(--card); border: 3px solid var(--ink); border-radius: 6px; color: inherit; text-decoration: none;
+             box-shadow: 6px 6px 0 var(--ink); transition: transform .12s, box-shadow .12s; overflow: hidden; }
+    a.skin:is(:hover, :focus-visible) { transform: translate(-3px,-3px); box-shadow: 9px 9px 0 var(--red); outline: none; }
     a.skin img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 3px solid var(--ink); background: var(--wood); }
     .body { padding: 16px 18px 20px; flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
     .body .tags { margin-top: auto; }
@@ -40,10 +39,7 @@
     .tags span { font-size: .75rem; padding: 2px 8px; border: 2px solid var(--ink); border-radius: 99px; background: var(--cream); }
     .play { display: inline-block; margin-top: 14px; padding: 8px 18px; background: var(--red); color: #fff; border: 3px solid var(--ink); border-radius: 4px; font-weight: 800; letter-spacing: .04em; }
     #skins h3 { margin: 22px 0 10px; font-size: 1.15rem; }
-    .tracks { display: grid; gap: 12px; }
-    a.track { display: grid; grid-template-columns: min(32%, 144px) 1fr; align-items: center; gap: 12px; min-height: 64px; padding: 8px; }
-    .track img { display: block; width: 100%; height: auto; border: 1px solid var(--ink); border-radius: 3px; }
-    .track small { display: block; margin-top: 2px; font-size: .85rem; line-height: 1.35; }
+    .tracks { display: grid; gap: 28px; }
     footer { padding: 0 20px 28px; text-align: center; font-size: .85rem; opacity: .65; }
     footer a { color: inherit; }
     .err { text-align: center; }
@@ -61,35 +57,41 @@
     <a href="https://github.com/Ashe-Oro/tabletop-racer">Source on GitHub</a>
   </footer>
   <script>
+    function createCard({ name, thumb, tagline, tags }, href, description) {
+      const a = document.createElement('a')
+      a.className = 'skin'; a.href = href
+      const img = new Image(); img.alt = ''; img.loading = 'lazy'; img.src = thumb
+      const body = document.createElement('div'); body.className = 'body'
+      const h = document.createElement('h2'); h.textContent = name
+      const t = document.createElement('p'); t.className = 'tagline'; t.textContent = tagline
+      const d = document.createElement('p'); d.textContent = description
+      body.append(h, t, d)
+      if (tags?.length) {
+        const chips = document.createElement('div'); chips.className = 'tags'
+        for (const tag of tags) {
+          const chip = document.createElement('span'); chip.textContent = tag; chips.append(chip)
+        }
+        body.append(chips)
+      }
+      const play = document.createElement('span'); play.className = 'play'; play.textContent = 'PLAY ' + name.toUpperCase()
+      body.append(play); a.append(img, body)
+      return a
+    }
+
     // Skins come from /skins.json so adding one never touches this page.
     fetch('/skins.json').then(r => r.json()).then(({ skins }) => {
       const list = document.getElementById('skins')
       list.replaceChildren(...skins.map(s => {
         const li = document.createElement('li')
-        const a = document.createElement('a')
-        a.className = 'skin'; a.href = s.path
-        const img = new Image(); img.src = s.thumb; img.alt = ''; img.loading = 'lazy'
-        const body = document.createElement('div'); body.className = 'body'
-        const h = document.createElement('h2'); h.textContent = s.name
-        const t = document.createElement('p'); t.className = 'tagline'; t.textContent = s.tagline
-        const d = document.createElement('p'); d.textContent = s.description
-        const tags = document.createElement('div'); tags.className = 'tags'
-        for (const x of s.tags || []) { const sp = document.createElement('span'); sp.textContent = x; tags.append(sp) }
-        const play = document.createElement('span'); play.className = 'play'; play.textContent = 'PLAY ' + s.name.toUpperCase()
-        body.append(h, t, d, tags, play); a.append(img, body); li.append(a)
+        li.append(createCard(s, s.path, s.description))
         if (s.tracks?.length) {
           const heading = document.createElement('h3'); heading.textContent = 'Pick a track'
           const tracks = document.createElement('ul'); tracks.className = 'tracks'
           for (const track of s.tracks) {
             const row = document.createElement('li')
-            const link = document.createElement('a'); link.className = 'track'
-            link.href = s.path + '?' + new URLSearchParams({ track: track.id })
-            link.setAttribute('aria-label', track.name)
-            const thumb = new Image(); thumb.src = track.thumb; thumb.alt = ''
-            const copy = document.createElement('span')
-            const name = document.createElement('strong'); name.textContent = track.name
-            const blurb = document.createElement('small'); blurb.textContent = track.blurb
-            copy.append(name, blurb); link.append(thumb, copy); row.append(link); tracks.append(row)
+            const href = s.path + '?' + new URLSearchParams({ track: track.id })
+            row.append(createCard(track, href, track.blurb))
+            tracks.append(row)
           }
           li.append(heading, tracks)
         }

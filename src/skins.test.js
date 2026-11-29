@@ -12,13 +12,15 @@ describe('homepage track picker', () => {
     expect(classic.tracks.map(track => track.id)).toEqual(trackIds)
   })
 
-  it.each(classic.tracks)('shows the game name and a small thumbnail for $id', ({ id, name, thumb }) => {
+  it.each(classic.tracks)('shows the game name, blurb, tagline and overview art for $id', ({ id, name, blurb, tagline, thumb }) => {
     const definition = JSON.parse(readFileSync(new URL(`../tracks/${id}.json`, import.meta.url), 'utf8'))
     expect(name).toBe(definition.name)
+    expect(blurb).toBe(definition.blurb)
+    expect(tagline).toMatch(/\S/)
     const file = statSync(new URL(`../public${thumb}`, import.meta.url))
     expect(file.isFile()).toBe(true)
     expect(file.size).toBeGreaterThan(0)
-    expect(file.size).toBeLessThan(60_000)
+    expect(file.size).toBeLessThan(150_000)
   })
 
   it('mentions the four tracks on the Classic card', () => {
