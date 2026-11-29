@@ -12,24 +12,28 @@
         {
           "id": "picnic",
           "name": "Picnic Circuit",
+          "tagline": "Tablecloth · Crumb Cut shortcut",
           "blurb": "Race past the picnic baskets, swing around the serving plate and thread the cutlery S-bend.",
           "thumb": "/skins/tracks/picnic.jpg"
         },
         {
           "id": "breakfast",
           "name": "Breakfast Table",
+          "tagline": "Wood · Milk Run shortcut",
           "blurb": "Dodge cereal boxes, launch off the placemat and pick your line through a spill of milk.",
           "thumb": "/skins/tracks/breakfast.jpg"
         },
         {
           "id": "workbench",
           "name": "Workbench",
+          "tagline": "Twin benches · Sawdust Gap shortcut",
           "blurb": "Balance on the ruler bridges, then sweep through tools and sawdust on the twin benches.",
           "thumb": "/skins/tracks/workbench.jpg"
         },
         {
           "id": "bathroom",
           "name": "Bathroom Tiles",
+          "tagline": "Tile · Soap Slide shortcut",
           "blurb": "Flat-out tile straights, a hairpin round the drain and a soapy slide for the brave.",
           "thumb": "/skins/tracks/bathroom.jpg"
         }

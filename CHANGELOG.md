@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.2 — Track cards
+
+- The four tracks on the homepage now have full-size cards matching the Classic card, with larger overview art.
+
 ## 3.4.1 — Tracks on the homepage
 
 - Listed all four tracks under Classic on the homepage. Each thumbnail row opens its track directly, and the Classic card now mentions the four tracks.
