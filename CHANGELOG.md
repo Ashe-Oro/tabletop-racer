@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.1 — Tracks on the homepage
+
+- Listed all four tracks under Classic on the homepage. Each thumbnail row opens its track directly, and the Classic card now mentions the four tracks.
+
 ## 3.4.0 — Skins
 
 - Added a skin picker homepage at `/`. Skins are listed in `public/skins.json`; adding one means a new `<name>/index.html`, an entry in `vite.config.ts`, and a `skins.json` entry.

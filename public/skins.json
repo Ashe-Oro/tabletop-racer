@@ -4,10 +4,36 @@
       "id": "classic",
       "name": "Classic",
       "tagline": "Pixel-art picnic circuit",
-      "description": "The original Artist v3 sprite-stacked toy cars on an oak picnic table, with rivals and track items.",
+      "description": "Race the original Artist v3 sprite-stacked toy cars on four tracks with rivals and items.",
       "path": "/classic/",
       "thumb": "/skins/classic.svg",
-      "tags": ["pixel art", "items", "rivals"]
+      "tags": ["pixel art", "items", "rivals"],
+      "tracks": [
+        {
+          "id": "picnic",
+          "name": "Picnic Circuit",
+          "blurb": "Race past the picnic baskets, swing around the serving plate and thread the cutlery S-bend.",
+          "thumb": "/skins/tracks/picnic.jpg"
+        },
+        {
+          "id": "breakfast",
+          "name": "Breakfast Table",
+          "blurb": "Dodge cereal boxes, launch off the placemat and pick your line through a spill of milk.",
+          "thumb": "/skins/tracks/breakfast.jpg"
+        },
+        {
+          "id": "workbench",
+          "name": "Workbench",
+          "blurb": "Balance on the ruler bridges, then sweep through tools and sawdust on the twin benches.",
+          "thumb": "/skins/tracks/workbench.jpg"
+        },
+        {
+          "id": "bathroom",
+          "name": "Bathroom Tiles",
+          "blurb": "Flat-out tile straights, a hairpin round the drain and a soapy slide for the brave.",
+          "thumb": "/skins/tracks/bathroom.jpg"
+        }
+      ]
     },
     {
       "id": "papercraft",

@@ -1,0 +1,32 @@
+import { readFileSync, statSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import catalog from '../public/skins.json'
+import trackIds from '../tracks/index.json'
+
+const classic = catalog.skins.find(skin => skin.id === 'classic')
+const papercraft = catalog.skins.find(skin => skin.id === 'papercraft')
+
+describe('homepage track picker', () => {
+  it('lists all four Classic tracks in game order', () => {
+    expect(classic.tracks).toHaveLength(4)
+    expect(classic.tracks.map(track => track.id)).toEqual(trackIds)
+  })
+
+  it.each(classic.tracks)('shows the game name and a small thumbnail for $id', ({ id, name, thumb }) => {
+    const definition = JSON.parse(readFileSync(new URL(`../tracks/${id}.json`, import.meta.url), 'utf8'))
+    expect(name).toBe(definition.name)
+    const file = statSync(new URL(`../public${thumb}`, import.meta.url))
+    expect(file.isFile()).toBe(true)
+    expect(file.size).toBeGreaterThan(0)
+    expect(file.size).toBeLessThan(60_000)
+  })
+
+  it('mentions the four tracks on the Classic card', () => {
+    expect(classic.description).toMatch(/\b(four|4) tracks\b/i)
+  })
+
+  it('leaves Papercraft without a track picker', () => {
+    expect(papercraft).toBeDefined()
+    expect(papercraft).not.toHaveProperty('tracks')
+  })
+})

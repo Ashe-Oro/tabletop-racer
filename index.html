@@ -23,11 +23,13 @@
     h1 span { color: var(--red); }
     header p { margin: 12px auto 0; max-width: 34rem; font-size: 1.1rem; opacity: .8; }
     main { flex: 1; display: flex; justify-content: center; padding: 32px 20px 56px; }
-    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; width: min(1000px, 100%);
-         grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-content: start; }
-    a.skin { display: flex; flex-direction: column; height: 100%; background: var(--card); border: 3px solid var(--ink); border-radius: 6px; color: inherit; text-decoration: none;
-             box-shadow: 6px 6px 0 var(--ink); transition: transform .12s, box-shadow .12s; overflow: hidden; }
-    a.skin:hover, a.skin:focus-visible { transform: translate(-3px,-3px); box-shadow: 9px 9px 0 var(--red); outline: none; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    #skins { display: grid; gap: 28px; width: min(1000px, 100%);
+             grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-content: start; align-items: start; }
+    a.skin, a.track { background: var(--card); border: 3px solid var(--ink); border-radius: 6px; color: inherit; text-decoration: none;
+                      box-shadow: 6px 6px 0 var(--ink); transition: transform .12s, box-shadow .12s; overflow: hidden; }
+    a.skin { display: flex; flex-direction: column; }
+    :is(a.skin, a.track):is(:hover, :focus-visible) { transform: translate(-3px,-3px); box-shadow: 9px 9px 0 var(--red); outline: none; }
     a.skin img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 3px solid var(--ink); background: var(--wood); }
     .body { padding: 16px 18px 20px; flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
     .body .tags { margin-top: auto; }
@@ -37,6 +39,11 @@
     .tags { display: flex; flex-wrap: wrap; gap: 6px; }
     .tags span { font-size: .75rem; padding: 2px 8px; border: 2px solid var(--ink); border-radius: 99px; background: var(--cream); }
     .play { display: inline-block; margin-top: 14px; padding: 8px 18px; background: var(--red); color: #fff; border: 3px solid var(--ink); border-radius: 4px; font-weight: 800; letter-spacing: .04em; }
+    #skins h3 { margin: 22px 0 10px; font-size: 1.15rem; }
+    .tracks { display: grid; gap: 12px; }
+    a.track { display: grid; grid-template-columns: min(32%, 144px) 1fr; align-items: center; gap: 12px; min-height: 64px; padding: 8px; }
+    .track img { display: block; width: 100%; height: auto; border: 1px solid var(--ink); border-radius: 3px; }
+    .track small { display: block; margin-top: 2px; font-size: .85rem; line-height: 1.35; }
     footer { padding: 0 20px 28px; text-align: center; font-size: .85rem; opacity: .65; }
     footer a { color: inherit; }
     .err { text-align: center; }
@@ -69,7 +76,24 @@
         const tags = document.createElement('div'); tags.className = 'tags'
         for (const x of s.tags || []) { const sp = document.createElement('span'); sp.textContent = x; tags.append(sp) }
         const play = document.createElement('span'); play.className = 'play'; play.textContent = 'PLAY ' + s.name.toUpperCase()
-        body.append(h, t, d, tags, play); a.append(img, body); li.append(a); return li
+        body.append(h, t, d, tags, play); a.append(img, body); li.append(a)
+        if (s.tracks?.length) {
+          const heading = document.createElement('h3'); heading.textContent = 'Pick a track'
+          const tracks = document.createElement('ul'); tracks.className = 'tracks'
+          for (const track of s.tracks) {
+            const row = document.createElement('li')
+            const link = document.createElement('a'); link.className = 'track'
+            link.href = s.path + '?' + new URLSearchParams({ track: track.id })
+            link.setAttribute('aria-label', track.name)
+            const thumb = new Image(); thumb.src = track.thumb; thumb.alt = ''
+            const copy = document.createElement('span')
+            const name = document.createElement('strong'); name.textContent = track.name
+            const blurb = document.createElement('small'); blurb.textContent = track.blurb
+            copy.append(name, blurb); link.append(thumb, copy); row.append(link); tracks.append(row)
+          }
+          li.append(heading, tracks)
+        }
+        return li
       }))
     }).catch(() => { document.querySelector('.err').textContent = 'Could not load the skin list.' })
   </script>
