@@ -4,6 +4,10 @@ Play the current build at [tabletop-racer.vercel.app](https://tabletop-racer.ver
 Pushes to `main` on [Ashe-Oro/tabletop-racer](https://github.com/Ashe-Oro/tabletop-racer)
 deploy there automatically.
 
+The site has a skin picker at `/`: **Classic** (pixel art, `/classic/`) and **Papercraft**
+(three.js pop-up paper, `/papercraft/`, experimental). See [`papercraft/README.md`](papercraft/README.md).
+The rest of this README describes Classic.
+
 Drive a 24-pixel toy car around a picnic table in a three-lap time trial. Open
 [the offline release](releases/tabletop-racer.html) directly in a desktop
 browser. The game and artwork are embedded in that file.

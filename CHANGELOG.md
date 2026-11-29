@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.0 — Skins
+
+- Added a skin picker homepage at `/`. Skins are listed in `public/skins.json`; adding one means a new `<name>/index.html`, an entry in `vite.config.ts`, and a `skins.json` entry.
+- Moved the original pixel-art game to `/classic/` (`classic/index.html`). The game code is unchanged. `npm run build:single` still produces the offline `tabletop-racer.html` from it.
+- Added the **Papercraft** skin at `/papercraft/`: a three.js pop-up paper version (folded cardstock cars, die-cut picnic props, tilt-shift lens) built with the Artist's papercraft agent skill (xikhar/papercraft 0.7.0). It has 3 laps vs 3 AI cars, lap timer and car select. It does not have the 3.2.0 track items yet. Papercraft also does not have the 3.3.0 tracks or tilt controls yet; it races the Picnic Circuit only.
+
 ## 3.3.0 — Tracks and tilt
 
 - Added four tracks with a track picker (or `?track=picnic|breakfast|workbench|bathroom`): the Picnic Circuit at three times its old size, the Breakfast Table, the Workbench and Bathroom Tiles. Each track has its own surface, props and start grid, and each has one shortcut that saves a few seconds a lap if you take it cleanly. Rivals, items, lap counts and best laps all work on every track.

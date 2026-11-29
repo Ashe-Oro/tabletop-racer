@@ -1,0 +1,22 @@
+{
+  "skins": [
+    {
+      "id": "classic",
+      "name": "Classic",
+      "tagline": "Pixel-art picnic circuit",
+      "description": "The original Artist v3 sprite-stacked toy cars on an oak picnic table, with rivals and track items.",
+      "path": "/classic/",
+      "thumb": "/skins/classic.svg",
+      "tags": ["pixel art", "items", "rivals"]
+    },
+    {
+      "id": "papercraft",
+      "name": "Papercraft",
+      "tagline": "Pop-up paper diorama",
+      "description": "Folded cardstock cars and die-cut picnic props that spring up on hinges, shot through a tilt-shift macro lens. Experimental: no track items yet.",
+      "path": "/papercraft/",
+      "thumb": "/skins/papercraft.svg",
+      "tags": ["three.js", "paper", "experimental"]
+    }
+  ]
+}

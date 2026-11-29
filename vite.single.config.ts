@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
@@ -19,6 +20,7 @@ export default defineConfig({
   build: {
     outDir: 'dist-single',
     modulePreload: false,
+    rollupOptions: { input: fileURLToPath(new URL('./classic/index.html', import.meta.url)) },
   },
   plugins: [
     {
