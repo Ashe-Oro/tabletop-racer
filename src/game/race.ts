@@ -1,4 +1,5 @@
 import { clamp, delta, dot } from './geometry'
+import type { Shortcut } from './shortcut'
 import type { Point } from './geometry'
 
 export const TOTAL_LAPS = 3
@@ -38,12 +39,15 @@ export class Race {
   readonly lapTimesMs: number[] = []
   readonly totalLaps: number
   bestLapMs: number | null
+  creditedShortcut?: Shortcut
+  shortcutsTaken = 0
   checkpoint = 0
   elapsedMs = 0
   finishTimeMs: number | null = null
   private lapStartMs = 0
 
-  constructor(readonly gates: readonly Gate[], bestLapMs: number | null, totalLaps = TOTAL_LAPS) {
+  constructor(readonly gates: readonly Gate[], bestLapMs: number | null, totalLaps = TOTAL_LAPS,
+    private readonly shortcuts: readonly Shortcut[] = []) {
     this.bestLapMs = bestLapMs
     this.totalLaps = Number.isFinite(totalLaps) ? clamp(Math.trunc(totalLaps), 1, MAX_LAPS) : TOTAL_LAPS
   }
@@ -72,20 +76,38 @@ export class Race {
           this.finishTimeMs = this.elapsedMs - dtMs * after / (after - before)
         }
       }
+      this.creditedShortcut = undefined
       this.checkpoint = 0
       return
+    }
+    for (const cut of this.shortcuts) {
+      const skipped = cut.data.skipsCheckpoints
+      if (!skipped.includes(this.checkpoint + 1)) continue
+      // Require a local movement through the checkpoint. A teleport chord across the fork is not a pass.
+      if (Math.hypot(from.x - cut.gate.x, from.y - cut.gate.y) > cut.gate.halfWidth + 24) continue
+      if (gateCrossing(from, to, cut.gate) === 1) {
+        this.checkpoint = skipped[skipped.length - 1]
+        this.creditedShortcut = cut
+        this.shortcutsTaken++
+        return
+      }
     }
     if (this.checkpoint > 0 && gateCrossing(from, to, this.gates[this.checkpoint]) === -1) {
       this.checkpoint--
     } else if (this.checkpoint + 1 < this.gates.length &&
                gateCrossing(from, to, this.gates[this.checkpoint + 1]) === 1) {
       this.checkpoint++
+      this.creditedShortcut = undefined
     }
   }
 }
 
-export function readBestLap(storage: Pick<Storage, 'getItem'>): number | null {
-  const ms = Number(storage.getItem(BEST_LAP_KEY))
+export function bestLapKey(trackId: string) {
+  return trackId === 'picnic' ? BEST_LAP_KEY : `tabletop_racer_${trackId}_best_lap_ms`
+}
+
+export function readBestLap(storage: Pick<Storage, 'getItem'>, key = BEST_LAP_KEY): number | null {
+  const ms = Number(storage.getItem(key))
   return Number.isSafeInteger(ms) && ms > 0 ? ms : null
 }
 
@@ -114,6 +136,6 @@ export function rankRacers<T extends RaceEntry>(racers: readonly T[]): T[] {
     if (aFinish !== null) return -1
     if (bFinish !== null) return 1
     return b.race.lapTimesMs.length - a.race.lapTimesMs.length
-      || b.race.checkpoint - a.race.checkpoint || b.progress - a.progress
+      || b.progress - a.progress || b.race.checkpoint - a.race.checkpoint
   })
 }

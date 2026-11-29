@@ -3,8 +3,7 @@ import { CAR_LENGTH, cars } from '../game/cars'
 import type { CarId } from '../game/cars'
 import { clamp } from '../game/geometry'
 import type { ItemSystem } from '../game/items'
-import { ANT_SCALE, ANT_WALK_DISTANCE, TABLE_HEIGHT, TABLE_WIDTH, spawn } from '../game/track'
-import type { Prop } from '../game/track'
+import type { GameTrack, Prop } from '../game/track'
 import type { Assets, FlatAsset } from './assets'
 import { DirectionSprite } from './direction'
 import type { TireEffects } from './effects'
@@ -25,6 +24,7 @@ interface SceneryItem {
   y: number
   angle: number
   sprite: FlatSprite | StackSprite
+  radius: number
 }
 
 interface Vehicle {
@@ -46,16 +46,17 @@ export class Scene {
   private readonly scenery: SceneryItem[]
   private readonly walkingAnts: SceneryItem[]
   private readonly turns = new Map<CarId, number>()
-  private camera = { x: spawn.x, y: spawn.y }
+  private camera: { x: number; y: number }
   private sceneryTime = 0
   private readonly itemArt = new ItemArt()
   scale = 1
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly table: Table,
-    assets: Assets, props: Prop[]) {
+    assets: Assets, props: Prop[], private readonly track: GameTrack) {
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Canvas 2D is unavailable.')
     this.ctx = ctx
+    this.camera = { ...track.spawn }
     for (const { id } of cars) {
       const asset = assets[id]
       const sprite = asset.type === 'direction' ? new DirectionSprite(asset)
@@ -65,19 +66,22 @@ export class Scene {
     const flatSprites = new Map<FlatAsset, FlatSprite>()
     this.scenery = props.map(prop => {
       const asset = assets[prop.asset]
+      if (!asset) throw new Error(`Missing asset for "${prop.asset}".`)
       if (asset.type === 'sprite') {
         let sprite = flatSprites.get(asset)
         if (!sprite) {
           sprite = new FlatSprite(asset)
           flatSprites.set(asset, sprite)
         }
-        return { x: prop.x, y: prop.y, angle: prop.angle, prop, sprite }
+        return { x: prop.x, y: prop.y, angle: prop.angle, prop, sprite,
+          radius: Math.hypot(asset.width, asset.height) * prop.scale / 2 }
       }
-      const sprite = new StackSprite(asset)
+      const sprite = new StackSprite(asset, prop.scale)
       sprite.bake(prop.angle)
-      return { x: prop.x, y: prop.y, angle: prop.angle, prop, sprite }
+      return { x: prop.x, y: prop.y, angle: prop.angle, prop, sprite,
+        radius: (Math.hypot(asset.sliceWidth, asset.sliceHeight) / 2 + asset.slices) * prop.scale }
     }).sort((a, b) => a.y - b.y)
-    this.walkingAnts = this.scenery.filter(({ prop, sprite }) => prop.asset === 'ant_walk' && sprite instanceof FlatSprite)
+    this.walkingAnts = this.scenery.filter(({ prop }) => prop.walkDistance !== undefined)
   }
 
   resetCamera(car: Car) {
@@ -95,17 +99,18 @@ export class Scene {
     }
     ctx.imageSmoothingEnabled = false
 
+    const tableWidth = this.track.definition.table.width
+    const screenDepth = this.track.definition.table.height * SQUASH
     this.scale = overview
-      ? Math.min(width / (TABLE_WIDTH + 2 * OVERVIEW_MARGIN),
-        height / (TABLE_HEIGHT * SQUASH + 2 * OVERVIEW_MARGIN))
+      ? Math.min(width / (tableWidth + 2 * OVERVIEW_MARGIN),
+        height / (screenDepth + 2 * OVERVIEW_MARGIN))
       : viewportScale(width, height)
     const scale = this.scale
     const easing = 1 - Math.exp(-dt * 5.5)
     this.camera.x += (car.position.x + car.velocity.x * 0.12 - this.camera.x) * easing
     this.camera.y += (car.position.y + car.velocity.y * 0.12 - this.camera.y) * easing
-    const screenDepth = TABLE_HEIGHT * SQUASH
-    const centerX = overview ? TABLE_WIDTH / 2 : clamp(this.camera.x,
-      width / (2 * scale) - 80, TABLE_WIDTH - width / (2 * scale) + 80)
+    const centerX = overview ? tableWidth / 2 : clamp(this.camera.x,
+      width / (2 * scale) - 80, tableWidth - width / (2 * scale) + 80)
     const centerY = overview ? screenDepth / 2 : clamp(this.camera.y * SQUASH + 4,
       height / (2 * scale) - 80, screenDepth - height / (2 * scale) + 80)
     const left = Math.round(width / 2 - centerX * scale)
@@ -118,7 +123,7 @@ export class Scene {
     for (const ant of this.walkingAnts) {
       const { prop } = ant
       const phase = (this.sceneryTime / ANT_LEG_SECONDS + prop.x / 19) % 2
-      const distance = (1 - Math.abs(phase - 1)) * ANT_WALK_DISTANCE
+      const distance = (1 - Math.abs(phase - 1)) * (prop.walkDistance ?? 0)
       ant.x = prop.x + Math.cos(prop.angle) * distance
       ant.y = prop.y + Math.sin(prop.angle) * distance
       ant.angle = prop.angle + (phase >= 1 ? Math.PI : 0)
@@ -138,22 +143,24 @@ export class Scene {
           this.turns.set(id, wrapped)
         }
       }
-      return { ...car.position, sprite, angle: car.heading, lift: car.bump, alpha: respawnAlpha(car.respawnBlink) }
+      return { ...car.position, sprite, angle: car.heading, lift: car.bump + car.airHeight, radius: 90 + car.airHeight, alpha: respawnAlpha(car.respawnBlink) }
     })
     const drawSprite = (item: SceneryItem | typeof stacks[number], layer: 'shadow' | 'body') => {
       const x = left + item.x * scale
       const y = top + item.y * SQUASH * scale
-      if (x < -160 * scale || x > width + 160 * scale || y < -125 * scale || y > height + 165 * scale) return
       if ('alpha' in item) ctx.globalAlpha = item.alpha
       if (item.sprite instanceof FlatSprite) {
-        const isAnt = 'prop' in item && (item.prop.asset === 'ant' || item.prop.asset === 'ant_walk')
-        item.sprite.draw(ctx, x, y, scale * (isAnt ? ANT_SCALE : 1), layer, item.angle, this.sceneryTime + item.x / 19)
+        const propScale = 'prop' in item ? item.prop.scale : 1
+        item.sprite.draw(ctx, x, y, scale * propScale, layer, item.angle, this.sceneryTime + item.x / 19)
       } else {
         item.sprite.draw(ctx, x, y, scale, layer, 'lift' in item ? item.lift : 0)
       }
       if ('alpha' in item) ctx.globalAlpha = 1
     }
-    const bodies = [...this.scenery, ...stacks].sort((a, b) => a.y - b.y)
+    const bodies = [...this.scenery, ...stacks].filter(({ x, y, radius }) =>
+      x + radius >= -left / scale && x - radius <= (width - left) / scale
+      && y * SQUASH + radius >= -top / scale && y * SQUASH - radius <= (height - top) / scale)
+      .sort((a, b) => a.y - b.y)
     for (const item of bodies) drawSprite(item, 'shadow')
     for (const item of bodies) drawSprite(item, 'body')
     if (items) this.itemArt.drawAir(ctx, items, racers.map(({ car }) => car), left, top, scale)

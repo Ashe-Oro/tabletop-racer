@@ -1,7 +1,7 @@
 import type { Car } from '../game/car'
 import { clamp } from '../game/geometry'
 import type { Countdown, Race } from '../game/race'
-import { TABLE_HEIGHT, TABLE_WIDTH, gates, route } from '../game/track'
+import type { GameTrack } from '../game/track'
 import { makeCanvas } from './assets'
 import { paintCountdown } from './countdown'
 import { paintItemIcon } from './items'
@@ -61,11 +61,18 @@ export class Hud {
   private readonly map = element<HTMLCanvasElement>('map')
   private readonly mapContext = this.map.getContext('2d')!
   private readonly mapBase = makeCanvas(this.map.width, this.map.height)
-  private readonly mapScale = Math.min((this.map.width - 16) / TABLE_WIDTH, (this.map.height - 16) / TABLE_HEIGHT)
-  private readonly mx = (x: number) => this.map.width / 2 + (x - TABLE_WIDTH / 2) * this.mapScale
-  private readonly my = (y: number) => this.map.height / 2 + (y - TABLE_HEIGHT / 2) * this.mapScale
+  private readonly mapScale: number
+  private mx(x: number) {
+    return this.map.width / 2 + (x - this.track.definition.table.width / 2) * this.mapScale
+  }
+  private my(y: number) {
+    return this.map.height / 2 + (y - this.track.definition.table.height / 2) * this.mapScale
+  }
 
-  constructor(totalLaps: number, autopilot: boolean) {
+  constructor(totalLaps: number, autopilot: boolean, private readonly track: GameTrack) {
+    const { gates, route } = track
+    const { width, height } = track.definition.table
+    this.mapScale = Math.min((this.map.width - 16) / width, (this.map.height - 16) / height)
     element('autopilot').hidden = !autopilot
     show(element('lap-total'), `/ 0${totalLaps}`)
     const splits = element('lap-splits')
@@ -95,7 +102,7 @@ export class Hud {
     ctx.fillStyle = '#1a1210'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.fillStyle = '#30241f'
-    ctx.fillRect(this.mx(0), this.my(0), TABLE_WIDTH * this.mapScale, TABLE_HEIGHT * this.mapScale)
+    ctx.fillRect(this.mx(0), this.my(0), width * this.mapScale, height * this.mapScale)
     ctx.beginPath()
     ctx.moveTo(this.mx(route[0].x), this.my(route[0].y))
     for (const p of route) ctx.lineTo(this.mx(p.x), this.my(p.y))
@@ -103,13 +110,23 @@ export class Hud {
     ctx.strokeStyle = '#315451'
     ctx.lineWidth = 5
     ctx.stroke()
-    ctx.strokeStyle = '#c9c2b4'
+    ctx.strokeStyle = '#f4f0e6'
     ctx.lineWidth = 2
     ctx.stroke()
+    ctx.lineWidth *= 0.6
+    ctx.strokeStyle = '#2a8f8a'
+    for (const cut of track.shortcuts) {
+      ctx.beginPath()
+      cut.data.points.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(this.mx(p.x), this.my(p.y))
+        else ctx.lineTo(this.mx(p.x), this.my(p.y))
+      })
+      ctx.stroke()
+    }
     const start = gates[0]
     ctx.translate(this.mx(start.x), this.my(start.y))
     ctx.rotate(Math.atan2(start.forward.y, start.forward.x))
-    ctx.fillStyle = '#f4f0e6'
+    ctx.fillStyle = '#e23a2b'
     ctx.fillRect(-1, -5, 2, 10)
   }
 

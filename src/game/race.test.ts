@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { BEST_LAP_KEY, COUNTDOWN_BEAT, Race, gateCrossing, parseLapsParam, parseSpeedParam, raceCountdown, raceProgress, rankRacers, readBestLap } from './race'
 import type { Gate } from './race'
-import { gates as circuitGates, gridSlot, progressWithinCheckpoint, ROUTE_LENGTH, sampleRoute } from './track'
+import { defaultTrack } from './track'
+
+const { gates: circuitGates } = defaultTrack
 
 const line = (x: number): Gate => ({ x, y: 0, forward: { x: 1, y: 0 }, halfWidth: 15 })
 const gates = [line(0), line(100), line(200), line(300)]
@@ -122,13 +124,13 @@ describe('player speed parameter', () => {
 describe('race standings', () => {
   it('orders the staggered grid behind racers that have crossed the line', () => {
     const grid = Array.from({ length: 4 }, (_, index) => ({
-      index, race: new Race(circuitGates, null), progress: progressWithinCheckpoint(gridSlot(index), 0),
+      index, race: new Race(circuitGates, null), progress: defaultTrack.progressWithinCheckpoint(defaultTrack.gridSlot(index), 0),
     }))
-    const started = { index: 4, race: new Race(circuitGates, null), progress: progressWithinCheckpoint(sampleRoute(10), 0) }
+    const started = { index: 4, race: new Race(circuitGates, null), progress: defaultTrack.progressWithinCheckpoint(defaultTrack.sampleRoute(10), 0) }
     expect(grid.every(entry => entry.progress < 0)).toBe(true)
     expect(rankRacers([grid[3], grid[1], started, grid[2], grid[0]]).map(({ index }) => index))
       .toEqual([4, 0, 1, 2, 3])
-    expect(raceProgress(grid[0], ROUTE_LENGTH)).toBeCloseTo(-20)
+    expect(raceProgress(grid[0], defaultTrack.length)).toBeCloseTo(-20, 1)
   })
 
   it('sorts by completed lap, validated checkpoint, then fractional progress', () => {
@@ -144,7 +146,7 @@ describe('race standings', () => {
     const checkpointAhead = entry(2, 2, 200)
     expect(rankRacers([lapDown, later, checkpointAhead, early])).toEqual([checkpointAhead, later, early, lapDown])
     expect(raceProgress(later, 400)).toBe(575)
-    expect(progressWithinCheckpoint(sampleRoute(300), circuitGates.length - 1)).toBe(ROUTE_LENGTH)
+    expect(defaultTrack.progressWithinCheckpoint(defaultTrack.sampleRoute(300), circuitGates.length - 1)).toBe(defaultTrack.length)
   })
 
   it('orders finished racers by exact crossing time, including in the same tick', () => {

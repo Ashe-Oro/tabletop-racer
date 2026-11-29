@@ -4,11 +4,13 @@ import { cars } from '../game/cars'
 import { propIds } from '../game/track'
 import { loadAssets, validateEntry, validateStrip } from './assets'
 import { directionFrame } from './direction'
+import { hasPropArt } from './prop-art'
 import { viewportScale } from './scene'
 import { carTurn } from './stack'
 
 const entry = { slices: 16, sliceWidth: 20, sliceHeight: 36, source: 'art/placeholders/car.png' }
 const carIds = cars.map(({ id }) => id)
+const manifestPropIds = propIds.filter(id => !hasPropArt(id))
 const directionEntry = (directions: number) => ({
   type: 'direction' as const, directions, slices: directions, sliceWidth: 32, sliceHeight: 32,
   source: 'art/handoff/cars_v3_stripe_8dir.png',
@@ -24,7 +26,7 @@ describe('car loading', () => {
     const fallback = { slices: 1, sliceWidth: 1, sliceHeight: 1, source: 'art/placeholders/car.png' }
     const hero = directionEntry(8)
     const fixtures = {
-      ...Object.fromEntries([...propIds, ...carIds].map(id => [id, fallback])),
+      ...Object.fromEntries([...manifestPropIds, ...carIds].map(id => [id, fallback])),
       car_1: failure === 'invalid manifest entry' ? { ...hero, slices: 0 } : hero,
       car_2: directionEntry(16),
       car_placeholder: fallback,
@@ -51,9 +53,9 @@ describe('car loading', () => {
     })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    const assets = await loadAssets()
+    const assets = await loadAssets(manifestPropIds)
 
-    expect(Object.keys(assets)).toEqual([...propIds, ...carIds])
+    expect(Object.keys(assets)).toEqual([...manifestPropIds, ...carIds])
     expect(assets.car_1).toMatchObject({ ...fallback, footprint: new Uint8Array([1]) })
     expect(assets.car_2).toMatchObject({ ...directionEntry(16), image: expect.any(Image) })
     expect(decode).toHaveBeenCalledWith(expect.stringMatching(/\/slices\/car_placeholder\.png$/))
@@ -77,7 +79,7 @@ describe('sprite strips', () => {
     expect(manifest.car.source).toBe('art/handoff/hero_car_a_slices.png')
     expect(manifest.pencil.source).toBe('art/handoff/prop_pencil_slices.png')
     expect(manifest.ruler.source).toBe('art/handoff/prop_ruler_slices.png')
-    for (const id of [...propIds, ...carIds]) expect(validateEntry(id, manifest[id])).toBeTruthy()
+    for (const id of [...manifestPropIds, ...carIds]) expect(validateEntry(id, manifest[id])).toBeTruthy()
   })
 
   it('accepts a complete manifest entry and its exact strip dimensions', () => {

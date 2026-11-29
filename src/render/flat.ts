@@ -6,8 +6,8 @@ export class FlatSprite {
   private readonly shadow: HTMLCanvasElement
 
   constructor(private readonly asset: FlatAsset) {
-    const { image } = asset
-    this.shadow = makeShadowMask(image, image.naturalWidth, image.naturalHeight)
+    const { image, width, height, frames = 1 } = asset
+    this.shadow = makeShadowMask(image, width * frames, height)
   }
 
   draw(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number,
