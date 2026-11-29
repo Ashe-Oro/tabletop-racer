@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.0 — Tracks and tilt
+
+- Added four tracks with a track picker (or `?track=picnic|breakfast|workbench|bathroom`): the Picnic Circuit at three times its old size, the Breakfast Table, the Workbench and Bathroom Tiles. Each track has its own surface, props and start grid, and each has one shortcut that saves a few seconds a lap if you take it cleanly. Rivals, items, lap counts and best laps all work on every track.
+- Added phone controls for landscape play: tilt to steer, hold the right thumb for gas, and tap the left thumb to use an item. Letting go of gas slows the car down smoothly, with no brake.
+- Tilt steering defaults to **Aim**, like the Halo 3 Warthog: tilt left or right to point the car where you want to go, and level your phone to have the car turn back to face down the track, following bends and shortcuts. For the older feel, choose **Classic** under Tilt steering in the pause menu. The game remembers your choice.
+- Tilt works on iPhone and Android, in both landscape directions. The race starts on the first tap even if motion permission is still pending, and steering picks up whichever motion reading the phone provides. If motion is blocked or silent, on-screen arrows appear with setup steps for Safari, Chrome and Brave, and the game switches back to tilt as soon as readings arrive. Add `?debug=tilt` to see which sensor is steering and what reaches the car. On supported phones, Full screen is under Pause → Race setup.
+
 ## 3.2.0 — Items
 
 - Added five pickup items in Race mode: **Nitro**, **Oil Slick**, **Bullet**, **Shotgun**, and **Bomb**. Each pickup shows its item on the track inside a turning gold ring, so you can steer toward the one you want.
