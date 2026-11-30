@@ -141,27 +141,17 @@ export class GameTrack {
 
   project(point: Point) {
     const main = this.projectMain(point)
-    const road = this.sampleRoute(main.distance)
-    let edgeDistance = Math.sqrt(main.error) - road.halfWidth
-    let best = { ...main, shortcut: undefined as Shortcut | undefined, forward: road.forward }
+    let edgeDistance = Math.sqrt(main.error) - this.sampleRoute(main.distance).halfWidth
+    let best = { ...main, shortcut: undefined as Shortcut | undefined }
     for (const shortcut of this.shortcuts) {
       const branch = shortcut.project(point)
       edgeDistance = Math.min(edgeDistance, Math.sqrt(branch.error) - shortcut.data.halfWidth)
-      if (branch.error < best.error) {
-        // A nearer branch still counts for progress off-road, but only guides steering inside its ribbon.
-        const forward = branch.error <= shortcut.data.halfWidth ** 2 ? branch.forward : road.forward
-        best = { ...branch, shortcut, forward }
-      }
+      if (branch.error < best.error) best = { ...branch, shortcut }
     }
     return { ...best, edgeDistance }
   }
 
   projectRoute(point: Point) { return this.project(point).distance }
-
-  forwardHeading(point: Point) {
-    const { forward } = this.project(point)
-    return Math.atan2(forward.y, forward.x)
-  }
 
   gridSlot(index: number) {
     const { distance, lane } = this.definition.startGrid[index]
