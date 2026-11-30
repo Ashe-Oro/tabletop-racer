@@ -108,8 +108,6 @@ export class MobileUI {
     this.panel.append(name, hint, this.start)
     this.menu.className = 'mobile-overlay mobile-menu'
     this.menu.hidden = true
-    const steering = tiltSetting('Tilt steering', 'racer_tilt_mode', this.input.mode,
-      [['aim', 'Aim (default)'], ['classic', 'Classic']], value => { this.input.mode = value })
     const sensitivity = tiltSetting('Tilt sensitivity', 'racer_tilt_sensitivity', this.input.sensitivity,
       (Object.keys(tiltLocks) as Sensitivity[]).map(value => [value, value]),
       value => { this.input.sensitivity = value })
@@ -130,7 +128,7 @@ export class MobileUI {
       })
       garage.append(fullscreen)
     }
-    this.menu.append(setup, steering, sensitivity, button('Re-centre tilt', () => {
+    this.menu.append(setup, sensitivity, button('Re-centre tilt', () => {
       this.sensor.recenter()
       this.showMenu(false)
     }), button('Resume race', () => this.showMenu(false)))

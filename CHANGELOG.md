@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.3 — Tilt steering only steers when you tilt
+
+- Removed the **Aim** tilt mode. It steered the car toward the direction of the track whenever the phone was level, so the car drove itself around corners. Tilt steering is now always direct: tilt left or right to turn, and hold the phone level (within the small dead zone around your calibrated centre) to go straight. The car no longer steers on its own. The Tilt steering option is gone from the pause menu; Tilt sensitivity and Re-centre tilt are unchanged.
+
 ## 3.4.2 — Track cards
 
 - The four tracks on the homepage now have full-size cards matching the Classic card, with larger overview art.
@@ -18,7 +22,7 @@
 
 - Added four tracks with a track picker (or `?track=picnic|breakfast|workbench|bathroom`): the Picnic Circuit at three times its old size, the Breakfast Table, the Workbench and Bathroom Tiles. Each track has its own surface, props and start grid, and each has one shortcut that saves a few seconds a lap if you take it cleanly. Rivals, items, lap counts and best laps all work on every track.
 - Added phone controls for landscape play: tilt to steer, hold the right thumb for gas, and tap the left thumb to use an item. Letting go of gas slows the car down smoothly, with no brake.
-- Tilt steering defaults to **Aim**, like the Halo 3 Warthog: tilt left or right to point the car where you want to go, and level your phone to have the car turn back to face down the track, following bends and shortcuts. For the older feel, choose **Classic** under Tilt steering in the pause menu. The game remembers your choice.
+- Tilt steering defaulted to **Aim**, which turned the car back toward the track when the phone was level. This was removed in 3.4.3; see above.
 - Tilt works on iPhone and Android, in both landscape directions. The race starts on the first tap even if motion permission is still pending, and steering picks up whichever motion reading the phone provides. If motion is blocked or silent, on-screen arrows appear with setup steps for Safari, Chrome and Brave, and the game switches back to tilt as soon as readings arrive. Add `?debug=tilt` to see which sensor is steering and what reaches the car. On supported phones, Full screen is under Pause → Race setup.
 
 ## 3.2.0 — Items

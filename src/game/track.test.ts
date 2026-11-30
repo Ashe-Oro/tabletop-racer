@@ -40,35 +40,6 @@ describe('shared tracks', () => {
     }
   })
 
-  it.each(trackDefinitions)('aligns with the grid and interpolates the main tangent through corners on $name', definition => {
-    const track = new GameTrack(definition)
-    for (const [slot] of definition.startGrid.entries()) {
-      const start = track.gridSlot(slot)
-      expect(Math.abs(track.forwardHeading(start) - start.heading)).toBeLessThan(0.001)
-    }
-    // Sample between route vertices, including through hairpins and across the lap seam.
-    for (let distance = -3; distance < track.length; distance += 47) {
-      const point = track.sampleRoute(distance)
-      const expected = Math.atan2(point.forward.y, point.forward.x)
-      expect(track.forwardHeading(point)).toBeCloseTo(expected, 8)
-    }
-  })
-
-  it.each(trackDefinitions)('uses each shortcut segment on $name and switches to the nearest main tangent outside', definition => {
-    const track = new GameTrack(definition)
-    const [cut] = track.shortcuts
-    for (const segment of cut.segments) {
-      const t = (segment.start + segment.length / 2) / cut.length
-      expect(track.forwardHeading(cut.sample(t))).toBeCloseTo(Math.atan2(segment.forward.y, segment.forward.x), 8)
-    }
-    const inside = cut.sample(0.5, cut.data.halfWidth - 1)
-    expect(track.forwardHeading(inside)).toBeCloseTo(Math.atan2(inside.forward.y, inside.forward.x), 8)
-    const outside = cut.sample(0.5, cut.data.halfWidth + 8)
-    expect(track.project(outside).shortcut).toBe(cut)
-    const { forward } = track.sampleRoute(track.projectMain(outside).distance)
-    expect(track.forwardHeading(outside)).toBeCloseTo(Math.atan2(forward.y, forward.x), 8)
-  })
-
   it.each(trackDefinitions)('crosses every gate on $name and finishes three laps', definition => {
     const track = new GameTrack(definition)
     const race = new Race(track.gates, null)

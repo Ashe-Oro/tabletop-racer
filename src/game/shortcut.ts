@@ -38,7 +38,6 @@ export class Shortcut {
   project(point: Point) {
     let error = Infinity
     let t = 0
-    let forward = this.segments[0].forward
     for (const seg of this.segments) {
       const v = delta(point, seg.point)
       const along = clamp(dot(v, seg.forward), 0, seg.length)
@@ -46,8 +45,7 @@ export class Shortcut {
       if (squared >= error) continue
       error = squared
       t = (seg.start + along) / this.length
-      forward = seg.forward
     }
-    return { distance: this.start + t * (this.end - this.start), error, forward }
+    return { distance: this.start + t * (this.end - this.start), error }
   }
 }

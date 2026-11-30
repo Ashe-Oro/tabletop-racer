@@ -243,8 +243,6 @@ export class TiltSensor {
     const raw = sample ? Object.entries(sample.raw).map(([k, v]) => k + ' ' + (v?.toFixed(1) ?? '—')).join(' · ') : '—'
     const input = this.input
     const controls = input.lastControls
-    const aim = input.aim
-    const degrees = (radians?: number) => radians === undefined ? '—' : (radians * 180 / Math.PI).toFixed(1) + '°'
     const ua = navigator.userAgent.match(/Android [^;)]+|(?:Chrome|CriOS|Version)\/[\d.]+|iPhone OS [\d_]+/g)?.join(' ') || navigator.userAgent.slice(0, 48)
     return [
       'requestPermission: ' + this.permission + (this.requestedApi ? ' (' + this.requestedApi + ')' : '') +
@@ -259,9 +257,6 @@ export class TiltSensor {
       'ACTIVE ' + (this.active ?? '—') + ' · ' + raw,
       'axis ' + (sample?.axis ?? '—') + ' · roll ' + (sample?.roll.toFixed(1) ?? '—') + ' · neutral ' + input.neutral.toFixed(1),
       'steer ' + input.steer.toFixed(2) + ' · target ' + input.target.toFixed(2),
-      'mode ' + (input.mode === 'aim' ? 'Aim' : 'Classic') + ' · heading ' + degrees(aim?.heading) +
-        ' · target heading ' + degrees(aim?.targetHeading),
-      'heading error ' + degrees(aim?.error) + ' · track tangent ' + degrees(aim?.trackHeading),
       'controls steer ' + controls.steer.toFixed(2) + ' · throttle ' + controls.throttle + ' · regen ' + !!controls.regen,
       'fallback ' + input.fallback + ' · ' + this.reason,
     ].join('\n')
