@@ -800,6 +800,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     }
     const camCtx = { camera, target, post, lights, fitShadow, view, frame, shadowAt, setFocus: (x, y, z) => post.focus.set(x, y, z) };
     function step(dt) {
+      if (dt > 0 && H.paused?.()) return;
       time += dt;
       for (const h of hinges) {
         h.update(dt);
@@ -884,6 +885,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       H.cameraController(0, 0, camCtx);
       camera.updateMatrixWorld();
     }
+    step(0); // Place the cars and HUD before the mobile start gate freezes the clock.
     let last = performance.now(), auto = true;
     renderer.setAnimationLoop((now) => { if (!auto) return; step(Math.min(0.05, Math.max(0, (now - last) / 1000))); last = now; render(); }); // dt clamped to [0, 50 ms]
     function restart() { // a full reset: hinges flat, the hero back at his start, the camera on its first view

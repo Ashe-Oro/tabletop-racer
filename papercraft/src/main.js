@@ -2,7 +2,7 @@
  *
  * PAPER SPEC
  * BRIEF    a Micro Machines-style toy race on a wooden picnic table, summer afternoon in the open air; a gingham cloth
- *          strip, picnic clutter as obstacles and scenery (ketchup, mustard, plate, red cups, bottle caps, napkins,
+ *          strip, picnic scenery (ketchup, mustard, plate, red cups, bottle caps, napkins,
  *          fork, basket, sandwich, watermelon, ants). Reference sheets in reference/ give the four car designs and the
  *          props' shapes and relative sizes (concepts, not craft): every piece is reinterpreted as printed card.
  * SUBJECT  the toy race read as a pop-up diorama: the reader sees the cars and the grey paper road first, the giant
@@ -14,8 +14,7 @@
  *          haze #d9bf94.
  * LIGHT    afternoon sun: key #ffdcb2 from the left and a little toward the camera (az ~55 deg off axis, ~45 up),
  *          frontal fill ~0.27, warm amber shadow tint, cloud-shadow dapple drifting over.
- * LENS     fov 26, pitch 50 (chase) / 56 (opening overview), sharp band ~40 % on the player car, blur 18 px@1080;
- *          the near kerbs and props blur along the bottom edge.
+ * LENS     fov 26, pitch 50 (chase) / 56 (opening overview), crisp printed detail across the frame.
  * FORMAT   16:9 browser game; review stills 1600x900, gameplay video 1280x720 @30.
  * GROUND   plank table: long boards with grain, knots, dark gaps; a gingham strip with stitched hems; a torn grey road
  *          with rumble strips, a dashed centre line, a checker start line, cup-ring stains, crumbs, a fallen leaf.
@@ -42,9 +41,15 @@ import { buildTrack, TRACK_HALF, WALL } from './track.js';
 import { buildCar, DESIGNS, ORDER } from './cars.js';
 import { createGame, T_COUNT, T_GO, LAPS } from './game.js';
 import { createHUD } from './hud.js';
+import { clearOfRoad, sceneryLayout } from './scenery.js';
+import { createMobile } from './mobile.js';
+import { itemArt } from './item-art.js';
+import { ITEMS } from './items.js';
 import * as PR from './props.js';
 
 const C = PR.C;
+const params = new URLSearchParams(location.search);
+const itemsEnabled = params.get('items') !== '0';
 // Big print canvases (the ground sheet) draw thousands of small marks: keep them on the CPU raster path. Accelerated 2D
 // canvases are several times slower for this on software GL and many integrated GPUs (measured: 48 s vs 6 s build).
 { const gc = HTMLCanvasElement.prototype.getContext;
@@ -58,7 +63,7 @@ const H = createHarness({
   view: { pitch: 50, dist: 64, fov: 26, target: [START.x + 6, 1, START.z - 8] },
   roam: true, autoOpen: true, crossTurn: 26,
   light: { leak: '#9a5a2c', shadowExtent: 64, distance: 110, fillIntensity: 0.68, skyIntensity: 0.36 },
-  lens: { haze: '#d9c6a4', hazeStart: 60, hazeEnd: 170, hazeAmount: 0.25, aoTint: '#5a3214', greenDesat: 0.15, shadowTint: '#3a200c', exposure: 0.8, contrast: 1.24, saturation: 0.92, tint: [1.015, 0.99, 0.985] },
+  lens: { maxBlur: 0, vignette: 0, chroma: 0, haze: '#d9c6a4', hazeStart: 60, hazeEnd: 170, hazeAmount: 0.25, aoTint: '#5a3214', greenDesat: 0.15, shadowTint: '#3a200c', exposure: 0.8, contrast: 1.24, saturation: 0.92, tint: [1.015, 0.99, 0.985] },
 });
 const { THREE: T3 } = H;
 const rnd = P2.rng(77);
@@ -178,88 +183,37 @@ H.printGround(({ g, ppu, X, Z, W, H: HH, rnd: r }) => {
   for (let k = 0; k < 140; k++) { const x = B.x0 + r() * (B.x1 - B.x0), z = B.z0 + r() * (B.z1 - B.z0); if (track.distTo(x, z) < TRACK_HALF + 1) continue; const cl = r() < 0.5; g.fillStyle = cl ? P2.rgba('#e6c48a', 0.9) : P2.rgba('#b7834a', 0.8); g.beginPath(); g.ellipse(X(x), Z(z), (0.12 + r() * 0.2) * ppu, (0.1 + r() * 0.12) * ppu, r() * 3, 0, 7); g.fill(); }
 });
 
-// ---- obstacles, keep-outs, placement helpers -----------------------------------------------------------------------
+const mobile = createMobile(params, itemsEnabled, () => game.state.keys.clear(), restartRace);
 const game = createGame(track, {
+  itemsEnabled, mobile: mobile?.input,
+  onEffect: (kind, p) => burst.spawn([p.x, 1.2, p.z], {
+    count: kind === 'blast' ? 38 : 20, speed: kind === 'blast' ? [3, 7] : [1.8, 4.2], scale: 2.8,
+  }),
   onBump: (c, s, x, z) => { burst.spawn([x, 0.8, z], { count: Math.min(14, 4 + Math.round(s)), speed: [0.6, 1.4], scale: 0.9 }); H.recordFlap({ size: Math.min(0.7, 0.15 + s * 0.03), up: false, pan: 0, distance: Math.hypot(x - game.state.player.x, z - game.state.player.z) * 0.3 }); },
 });
-const keep = [];
-/** a free spot near (x, z) for a piece of radius r: nudged off the road and off other pieces */
-function spot(x, z, r) {
-  for (let it = 0; it < 40; it++) {
-    const n = track.nearest(x, z, -1, 8), need = WALL + r + 1.2;
-    if (n.d < need) { const s = Math.sign(n.lat) || 1; x += track.nx(n.i) * s * (need - n.d + 0.2); z += track.nz(n.i) * s * (need - n.d + 0.2); continue; }
-    const hit = keep.find(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) < kr + r + 0.3);
-    if (hit) { const dx = x - hit[0], dz = z - hit[1], d = Math.hypot(dx, dz) || 1; x += dx / d * 0.8; z += dz / d * 0.8; continue; }
-    break;
-  }
-  keep.push([x, z, r]);
-  return [x, z];
-}
-const solid = (x, z, r) => game.obstacles.push({ x, z, r });
-function stand(kind, x, z, { r = 1.6, scale = 1, cross = true, seed = 1, yaw = null, materials = null } = {}) {
-  [x, z] = spot(x, z, r * scale);
-  const [pts, paint] = kind(seed);
-  const h = H.popup(pts, materials ? null : paint, { x, z, cross, scale, yaw: yaw ?? faceYaw(cross), materials, sway: 0 });
-  solid(x, z, r * scale * 0.9);
-  return h;
-}
-const flat = (node, x, z, { r = 2, yaw = 0, obstacle = true, nudge = true } = {}) => {
-  if (nudge) [x, z] = spot(x, z, r); else keep.push([x, z, r]);
-  H.popup(null, null, { node, x, z, yaw, self: true, height: 1.2 });
-  if (obstacle) solid(x, z, r);
-  return [x, z];
-};
-
-const dome = (x, z) => { const p = spot(x, z, 2.1); solid(p[0], p[1], 1.9); return p; };
-
-// ---- landmarks ---------------------------------------------------------------------------------------------------
-{ const [bx, bz] = spot(-32, 10, 9.5); for (const c of PR.basket(H, bx, bz)) solid(c[0], c[1], c[2]); }
-{ const [px, pz] = flat(PR.plate(H, 11), 10, 14, { r: 7.6 }); PR.sandwich(H, px - 0.5, pz + 0.6, 0.3); }
-stand(PR.melonSlice, 45, -17, { r: 3.5, cross: 'half', seed: 8 });
-PR.cheese(H, ...spot(30, 40, 2.6));
-
-// ---- groups of different pieces ------------------------------------------------------------------------------------
-const ketM = H.printed(PR.ketchup(1)[0], PR.ketchup(1)[1], { cross: true });
-const musM = H.printed(PR.mustard(2)[0], PR.mustard(2)[1], { cross: true });
-let cupSeed = 840;
-const cupS = (x, z, s = 1) => { [x, z] = spot(x, z, 2.4 * s); PR.cupTube(H, x, z, { r: 2.3 * s, h: 6.2 * s, seed: cupSeed += 13 }); solid(x, z, 2.3 * s); };
-const ket = (x, z, s = 1) => stand(PR.ketchup, x, z, { r: 1.5, scale: s, materials: ketM });
-const mus = (x, z, s = 1) => stand(PR.mustard, x, z, { r: 1.5, scale: s, materials: musM });
-// centre-left infield: the condiment corner
-ket(-15, 2); mus(-10, -1, 0.95); stand((s) => PR.shaker(s, true), -18, 8, { r: 1.1, seed: 6 }); stand((s) => PR.shaker(s, false), -15, 9.5, { r: 1.1, seed: 16 });
-cupS(-5, 1, 0.85); flat(PR.lemonSlice(H, 51), -9, 5, { r: 1.9 });
-// basket corner
-PR.appleDome(H, ...dome(-21, 18), 4); stand((s) => PR.grapes(s, C.grapeGreen), -42, -3, { r: 2, seed: 15 }); flat(PR.cookie(H, 42), -24, 0, { r: 2.2 });
-// plate corner
-flat(PR.cookie(H, 43), 21, 21, { r: 2.2 }); stand(PR.strawberry, 0, 19, { r: 1.1, seed: 7 }); stand(PR.strawberry, 2, 21.5, { r: 1.1, seed: 17 });
-flat(PR.napkins(H, 31), -2, 10, { r: 3.6, yaw: 0.3 });
-// right pocket: the fruit bowl corner
-stand(PR.grapes, 39, -10, { r: 2, seed: 5 }); stand(PR.strawberry, 49, -10, { r: 1.1, seed: 27 }); PR.appleDome(H, ...dome(38, -21), 14);
-flat(PR.lemonSlice(H, 52), 47, -5, { r: 1.9 });
-// centre-right infield
-mus(24, -4); stand(PR.strawberry, 29, 1, { r: 1.1, seed: 37 }); cupS(20, 2, 0.8); flat(PR.bottleCap(H, '#3d6fb0', 23), 27, 5, { r: 1.7 });
-// outside: top
-cupS(-22, -52, 1.05); cupS(12, -50); mus(32, -52); flat(PR.napkins(H, 33), -42, -50, { r: 3.6, yaw: -0.4 }); PR.appleDome(H, ...dome(-4, -50), 24);
-ket(54, -50); stand(PR.grapes, -58, -48, { r: 2, seed: 25 }); flat(PR.cookie(H, 44), 0, -56, { r: 2.2 }); stand(PR.melonSlice, 70, -44, { r: 3.5, cross: 'half', seed: 18 });
-// outside: bottom (the camera sees these when racing the bottom straight)
-cupS(-32, 42); ket(4, 43); stand((s) => PR.grapes(s, C.grapeGreen), -12, 41, { r: 2, seed: 35 }); flat(PR.napkins(H, 34), 44, 40, { r: 3.6, yaw: 0.6 }); flat(PR.cookie(H, 45), 16, 45, { r: 2.2 });
-mus(-50, 42); PR.appleDome(H, ...dome(58, 30), 34); flat(PR.lemonSlice(H, 53), -20, 48, { r: 1.9 }); stand((s) => PR.shaker(s, true), 26, 50, { r: 1.1, seed: 26 });
-// outside: left and right
-cupS(-72, -12); PR.appleDome(H, ...dome(-70, 12), 44); ket(-74, 28); flat(PR.bottleCap(H, '#2f7a52', 24), -68, -28, { r: 1.7 }); mus(-70, -40);
-ket(72, -18); cupS(72, 6, 0.95); stand(PR.strawberry, 68, 18, { r: 1.1, seed: 47 }); flat(PR.napkins(H, 35), 74, -34, { r: 3.6, yaw: 0.2 });
-// the fork lying across the bottom straight: a flat die-cut the cars drive over
-{ const p = track.at(track.L * 0.83); const n = new T3.Group(); const f = PR.fork(H, 61); n.add(f); H.popup(null, null, { node: n, x: p.x - 4, z: p.z + 1, yaw: Math.atan2(p.tx, p.tz) + 1.75, self: true, height: 1 }); }
-// ON the road: bottle caps to dodge, and stacks of caps as tyre walls on the outside of the sharpest bends
-for (const [f, lat, col, seed] of [[0.34, 2.6, '#c8352c', 21], [0.6, -2.4, '#3d6fb0', 22], [0.9, 2.3, '#2f7a52', 25]]) {
-  const p = track.at(track.L * f); const x = p.x + p.nx * lat, z = p.z + p.nz * lat;
-  flat(PR.bottleCap(H, col, seed), x, z, { r: 1.7, nudge: false });
-}
-{
-  const tops = []; for (let i = 0; i < track.N; i++) { const c = Math.abs(track.curv[i]); if (c > 0.075 && tops.every((t) => Math.abs(t - i) > 60 && Math.abs(t - i) < track.N - 60)) tops.push(i); }
-  tops.slice(0, 5).forEach((i, k) => { const s = -Math.sign(track.curv[i]), d = WALL + 2.6, x = track.x[i] + track.nx(i) * s * d, z = track.z[i] + track.nz(i) * s * d; flat(PR.bottleCap(H, ['#c8352c', '#f0e3c6', '#2f2622'][k % 3], 70 + k, 1.6, 3), x, z, { r: 1.6, nudge: false }); });
+const scenery = sceneryLayout(track);
+const stands = { ketchup: PR.ketchup, mustard: PR.mustard, melon: PR.melonSlice, grapes: PR.grapes,
+  greenGrapes: seed => PR.grapes(seed, C.grapeGreen), salt: seed => PR.shaker(seed, true),
+  pepper: seed => PR.shaker(seed, false), strawberry: PR.strawberry };
+const flats = { lemon: PR.lemonSlice, cookie: PR.cookie, napkins: PR.napkins, plate: PR.plate,
+  cap: (h, seed) => PR.bottleCap(h, '#3d6fb0', seed) };
+const bottlePrints = {};
+for (const [i, { kind, x, z, scale }] of scenery.entries()) {
+  const seed = i + 51;
+  if (stands[kind]) {
+    const [pts, paint] = stands[kind](seed), cross = kind === 'melon' ? 'half' : true;
+    let materials;
+    if (kind === 'ketchup' || kind === 'mustard') materials = bottlePrints[kind] ??= H.printed(pts, paint, { cross });
+    H.popup(pts, paint, { x, z, cross, scale, materials, yaw: faceYaw(cross) });
+  } else if (flats[kind]) {
+    H.popup(null, null, { node: flats[kind](H, seed), x, z, yaw: faceYaw(false), self: true, height: 1.2 });
+    if (kind === 'plate') PR.sandwich(H, x - 0.5, z + 0.6, 0.3);
+  } else if (kind === 'cup') PR.cupTube(H, x, z, { r: 2.3 * scale, h: 6.2 * scale, seed });
+  else if (kind === 'apple') PR.appleDome(H, x, z, seed);
+  else PR[kind](H, x, z);
 }
 
-// ---- verge fillers: clusters of small picnic bits along the outside of the kerbs (the sharp band reads full) ---------
+// ---- verge fillers: clusters of small picnic bits along the outside of the kerbs ---------
 {
   const kinds = Object.keys(PR.FILLERS), mats = {};
   for (const k of kinds) for (let v = 0; v < 2; v++) { const [pts, paint] = PR.FILLERS[k](); mats[k + v] = [pts, H.printed(pts, paint)]; }
@@ -270,7 +224,7 @@ for (const [f, lat, col, seed] of [[0.34, 2.6, '#c8352c', 21], [0.6, -2.4, '#3d6
     set.forEach((k, j) => {
       const along = (j - (n - 1) / 2) * 1.5 + (fr() - 0.5), out = WALL + 1.3 + fr() * 2.2;
       const x = p.x + p.nx * side * out + p.tx * along, z = p.z + p.nz * side * out + p.tz * along;
-      if (track.nearest(x, z, -1, 8).d < WALL + 0.9 || keep.some(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) < kr + 0.6)) return;
+      if (!clearOfRoad(track, x, z, 2.8) || scenery.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 1)) return;
       const [pts, m] = mats[k + Math.floor(fr() * 2)];
       H.popup(pts, null, { materials: m, x, z, scale: 0.8 + fr() * 0.45, yaw: faceYaw(false) });
     });
@@ -334,7 +288,6 @@ function assign(playerKey) {
   game.state.player = pl; pl.slot = 3;
   let s = 0; for (const c of cars) if (c !== pl) c.slot = s++;
 }
-const params = new URLSearchParams(location.search);
 assign(ORDER.includes(params.get('car')) ? params.get('car') : 'stripe');
 game.reset();
 
@@ -405,8 +358,13 @@ H.setCameraController((time, dt, ctx) => {
 const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']);
 let muted = false;
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (GAME_KEYS.has(e.code)) { game.state.keys.add(e.code); e.preventDefault(); }
+  if (e.metaKey || e.ctrlKey || e.altKey || mobile?.paused || e.target instanceof HTMLSelectElement) return;
+  if ((e.code === 'KeyE' || e.code === 'Enter') && !(e.code === 'Enter' && e.target.closest?.('button, a'))) {
+    e.preventDefault();
+    if (!e.repeat) usePlayerItem();
+    return;
+  }
+  if (GAME_KEYS.has(e.code)) { mobile?.input.useKeyboard(); game.state.keys.add(e.code); e.preventDefault(); }
   if (e.code === 'KeyR') restartRace();
   if (e.code === 'KeyM') muted = !muted;
   const d = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code];
@@ -414,6 +372,9 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => game.state.keys.delete(e.code));
 addEventListener('blur', () => game.state.keys.clear());
+function usePlayerItem() {
+  if (game.state.phase === 'race' && !game.state.autopilot) game.items?.use(game.state.player);
+}
 function restartRace() { lookAt = null; window.__papercraft.restart(); window.__papercraft.resume?.(); }
 function selectCar(k) {
   const ph = game.state.phase;
@@ -424,20 +385,23 @@ function selectCar(k) {
 // ---- the step: race, visuals, countdown -----------------------------------------------------------------------------
 let shown = [false, false, false, false], folded = false;
 H.onRestart(() => {
-  game.reset(); skidI = 0; skids.count = 0; camInit = false; finK = 0; shown = [false, false, false, false]; folded = false;
+  mobile?.reset(); game.reset(); skidI = 0; skids.count = 0; camInit = false; finK = 0; shown = [false, false, false, false]; folded = false;
   for (const h of countCards) h.reset(0);
   life.reset(H.target);
 });
 const lastSkid = new Map();
 H.onStep((t, dt) => {
+  if (mobile?.input.takeItem()) usePlayerItem();
   game.step(dt);
+  mobile?.draw(game.state);
+  drawItems?.(t);
   // countdown cards flap up one by one, then fold away
   for (let i = 0; i < 4; i++) if (!shown[i] && game.state.time >= T_COUNT + i) { shown[i] = true; countCards[i].set(1, 0); H.recordFlap({ size: 0.6, up: true, pan: 0.3 }); }
   if (!folded && game.state.time >= T_GO + 2.2) { folded = true; countCards.forEach((h, i) => h.set(0, i * 0.12)); }
   for (const h of countCards) h.update(dt);
   for (const c of game.cars) {
     const m = models[c.key], vf = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
-    m.root.position.set(c.x, 0, c.z); m.root.rotation.y = c.h;
+    m.root.position.set(c.x, 0, c.z); m.root.rotation.y = c.h + (c.spin > 0 ? Math.PI * 2 * c.spin / c.spinDuration : 0);
     const roll = Math.max(-0.07, Math.min(0.07, -c.yawRate * vf * 0.0016 + c.slip * 0.006));
     m.body.rotation.z += (roll - m.body.rotation.z) * (1 - Math.exp(-dt * 8));
     const pitch = (c.throttle ? -0.018 : 0) + (game.state.keys.has('ArrowDown') && c === game.state.player ? 0.025 : 0);
@@ -460,7 +424,9 @@ H.onStep((t, dt) => {
   hud.update(game, game.state.phase === 'intro' && game.state.time < 1.5);
 });
 
-const hud = createHUD();
+const hud = createHUD(itemsEnabled, !!mobile);
+const drawItems = game.items && itemArt(H, game);
+H.paused = () => mobile?.paused;
 H.start();
 { const rec = H.recordFlap; H.recordFlap = (ev) => { if (!muted) rec(ev); }; }
 
@@ -476,6 +442,13 @@ window.__game = {
     const p = game.state.player, s = (24 + frac * track.L) % track.L, q = track.at(s);
     p.x = q.x + q.nx * lat; p.z = q.z + q.nz * lat; p.h = Math.atan2(q.tx, q.tz); p.vx = q.tx * speed; p.vz = q.tz * speed; p.idx = q.i;
     const rel = ((q.i - game.iStart) % track.N + track.N) % track.N; p.prevRel = rel; p.cp = game.cps.filter((c) => rel > c).length; camInit = false;
+  },
+  giveItem(id) {
+    if (game.items && Object.hasOwn(ITEMS, id)) game.state.player.item = id;
+  },
+  get loadout() {
+    const { item, spin, shield, boost, steer } = game.state.player;
+    return { item, spin, shield, boost, steer };
   },
   suggest: () => game.suggest(),
   selectCar, restart: restartRace,

@@ -1331,9 +1331,14 @@ export class PaperPost {
     renderer.setRenderTarget(this.rtScene);
     renderer.render(scene, camera);
     if (this.view === 1) { this.quad.material = this.debug; renderer.setRenderTarget(null); renderer.render(this.quad, this.quadCam); return; }
-    this.quad.material = this.dof;
-    renderer.setRenderTarget(this.rtDof);
-    renderer.render(this.quad, this.quadCam);
+    if (o.maxBlur > 0) {
+      this.quad.material = this.dof;
+      renderer.setRenderTarget(this.rtDof);
+      renderer.render(this.quad, this.quadCam);
+      g.tColor.value = this.rtDof.texture;
+    } else {
+      g.tColor.value = this.rtScene.texture;
+    }
     this.quad.material = this.grade;
     renderer.setRenderTarget(null);
     renderer.render(this.quad, this.quadCam);

@@ -2,7 +2,7 @@
 
 A playable toy-car racer on a picnic table, built as a pop-up paper diorama in three.js. Every piece is printed
 cardstock: folded paper cars, a torn grey paper road, kerbs made of red and cream tabs, picnic clutter that springs up
-on hinges, a tilt-shift macro lens, and soft amber shadows.
+on hinges, gold pickup cards, and warm amber shadows. The whole table stays in focus.
 
 ## Run
 
@@ -14,7 +14,7 @@ npm run dev      # open http://localhost:5173/papercraft/ (skin picker at /)
 npm run build    # builds every skin into dist/
 ```
 
-Not yet ported from Classic: track items (Nitro, Oil Slick, Bullet, Shotgun, Bomb), Time Trial mode, off-track respawn (T / Backspace), `?laps=N`, `?autopilot=1`, `?speed=`.
+Not yet ported from Classic: Time Trial mode, off-track respawn (T / Backspace), `?laps=N`, `?autopilot=1`, `?speed=`.
 
 URL options: `?car=pickup|f1|taxi|stripe` sets the starting car. The kit's harness switches also work:
 `?ss=2` (supersampled stills), `?diag=key` (key light only), `?capture` (no hint).
@@ -24,6 +24,7 @@ URL options: `?car=pickup|f1|taxi|stripe` sets the starting car. The kit's harne
 | Key | Action |
 |---|---|
 | Arrow keys / WASD | drive (up = throttle, down = brake / reverse, left / right = steer) |
+| E / Enter | use the held item |
 | Space | handbrake: slide the tail for a drift |
 | 1-4 | choose your car (striped racer, pickup, F1, taxi) during the countdown or on the results sheet |
 | R | restart the race (the table folds flat and pops back up) |
@@ -32,6 +33,26 @@ URL options: `?car=pickup|f1|taxi|stripe` sets the starting car. The kit's harne
 The race is 3 laps against 3 AI cars. A lap only counts once you have passed all checkpoints (at 25 %, 50 % and 75 %
 of the lap). The HUD shows lap, race time, best lap and position. The results sheet slides up when you finish.
 
+On a phone, turn to landscape and tap **Tap to start**. Hold **Gas** with your right thumb and release to coast.
+Tilt right or left to steer. A level phone goes straight within three degrees of neutral. Pause to set Low, Normal or High sensitivity,
+re-centre the phone, or enter full screen on supported browsers. If motion is unavailable, use the steering arrows. Keyboard driving
+takes over until you hold Gas again. Use `?mobile=1` or `?mobile=0` to override detection.
+
+## Track items
+
+Drive over one of the gold question-mark cards to fill an empty item slot. Five rows span the road, and a collected card returns
+after four seconds. Press **E** or **Enter**, or tap **Use item** with your left thumb. Rivals collect and use the same cards.
+Add `?items=0` to race with a clear track and no items.
+
+| Item | Role | What it does |
+|---|---|---|
+| Paper Dart | Offensive | Sends a folded dart straight ahead. |
+| Dart Spread | Offensive | Fires three short-range darts in a fan. |
+| Pop Bomb | Offensive | Drops behind the car, arms, then bursts on contact or when its fuse expires. |
+| Ink Slick | Defensive | Leaves a blot behind that spins out pursuers. |
+| Folded Shield | Defensive | Protects against one hit or lasts six seconds. |
+| Nitro | Defensive | Kicks the car forward and raises its top speed briefly. |
+
 ## Files
 
 - `index.html`: the page.
@@ -39,12 +60,14 @@ of the lap). The HUD shows lap, race time, best lap and position. The results sh
   placement, kerbs, gantry, countdown cards, life (ants, butterflies, leaves, cloud shadows, confetti), pencil skid
   marks, the camera and the `window.__game` debug hook.
 - `src/track.js`: the circuit as a closed spline, resampled by arc length, with nearest-point and curvature queries.
-- `src/game.js`: car physics (arcade grip and drift), wall, obstacle and car collisions, AI racing line, checkpoints,
+- `src/game.js`: car physics (arcade grip and drift), wall and car collisions, AI racing line, checkpoints,
   laps and positions.
 - `src/cars.js`: the four folded-card car models (profile sides, folded top strip, disc wheels, design extras).
 - `src/props.js`: the picnic pieces (crosses, folded prisms, flat stepped stacks) and their prints.
-- `src/hud.js`: the paper HUD and the results sheet.
-- `src/harness.js`, `src/papercraft/lib/`: the papercraft skill's harness and kit, copied unchanged.
+- `src/hud.js`, `src/mobile.js`, `src/drive.js` and `src/ui.css` implement race timing slips, touch controls and results.
+- `src/items.js` and `src/item-art.js` implement item simulation and reusable folded models.
+- `src/scenery.js` places the picnic pieces outside the kerbs.
+- `src/harness.js`, `src/papercraft/lib/`: the papercraft harness and kit, adapted for the mobile pause gate and full-frame focus.
 - Screenshots and a gameplay clip are in PIPELINE.md / the PR description.
 
 ## Debug hook (`window.__game`)
@@ -60,4 +83,4 @@ __papercraft.step(60, 30); __game.state.laps`.
 
 ## Credits
 
-Built with Claude Code (Opus 5.5) using the [xikhar/papercraft](https://github.com/xikhar/papercraft) agent skill (MIT, v0.7.0, commit 30e9aaf). `src/harness.js` and `src/papercraft/lib/` are that skill's harness and kit, copied unchanged. See `PIPELINE.md` for the build record.
+Built with Claude Code (Opus 5.5) using the [xikhar/papercraft](https://github.com/xikhar/papercraft) agent skill (MIT, v0.7.0, commit 30e9aaf). `src/harness.js` and `src/papercraft/lib/` are adapted from that skill's harness and kit. See `PIPELINE.md` for the build record.

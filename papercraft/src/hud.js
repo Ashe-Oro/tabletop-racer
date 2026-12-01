@@ -2,6 +2,7 @@
 // sheet slides up from below like a sheet of paper. Pure DOM over the canvas.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { DESIGNS, ORDER } from './cars.js';
+import { ITEMS } from './items.js';
 import { LAPS } from './game.js';
 
 const INK = '#4a2e20';
@@ -22,8 +23,9 @@ function tornClip(seed, n = 18, amp = 1.6) {   // a polygon clip with nibbled ed
 const fmt = (t) => { if (t == null || !isFinite(t)) return '–:––.––'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
 const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
 
-export function createHUD() {
+export function createHUD(itemsEnabled, mobile) {
   const page = paperURL('#efe2c4', 5), pageWarm = paperURL('#f1dfbd', 9);
+  document.body.style.setProperty('--paper', `url(${page})`);
   const css = document.createElement('style');
   css.textContent = `
   .pc { position: fixed; z-index: 10; color: ${INK}; font-family: Georgia, 'Times New Roman', serif; pointer-events: none; user-select: none; }
@@ -60,7 +62,10 @@ export function createHUD() {
   const lap = el('pc-lap', 'tag', `<div class="lbl">Lap</div><div class="big" id="pc-lapn">1 / ${LAPS}</div><div class="rule"></div>
     <div class="row"><div><div class="lbl">Time</div><div class="sm" id="pc-time">0:00.00</div></div><div><div class="lbl">Best</div><div class="sm" id="pc-best">–:––.––</div></div></div>`, 11);
   const pos = el('pc-pos', 'tag', `<div class="lbl">Position</div><div class="big" id="pc-posn">4<sup>th</sup></div><div class="sm" style="opacity:.7">of 4</div>`, 23);
-  el('pc-hint', 'tag', `<b>Drive</b> arrows / WASD &nbsp;·&nbsp; <b>Drift</b> space &nbsp;·&nbsp; <b>Car</b> 1–4 &nbsp;·&nbsp; <b>Restart</b> R &nbsp;·&nbsp; <b>Sound</b> M`, 31);
+  const slot = itemsEnabled && el('pc-item', 'tag', '<div class="lbl"></div><div class="item-name"><span class="item-symbol"></span><span class="name"></span></div>', 67);
+  if (slot) slot.setAttribute('aria-live', 'polite');
+  let lastItem;
+  el('pc-hint', 'tag', `<b>Drive</b> arrows / WASD &nbsp;·&nbsp; <b>Drift</b> space &nbsp;·&nbsp; ${itemsEnabled ? '<b>Item</b> E / Enter &nbsp;·&nbsp; ' : ''} <b>Car</b> 1–4 &nbsp;·&nbsp; <b>Restart</b> R &nbsp;·&nbsp; <b>Sound</b> M`, 31);
   const sel = el('pc-select', '', ORDER.map((k, i) => `<div class="tag" data-k="${k}" style="--r:${[-2, 1, -1, 2][i]}deg"><span class="sw" style="background:${DESIGNS[k].body}"></span><span class="lbl">${i + 1}</span> <span class="sm">${DESIGNS[k].name}</span></div>`).join(''));
   [...sel.children].forEach((c, i) => { c.style.clipPath = tornClip(40 + i, 10, 1.2); });
   const sheet = el('pc-sheet', 'tag', '', 0);
@@ -70,6 +75,22 @@ export function createHUD() {
     update(game, hidden = false) {
       const st = game.state, p = st.player;
       for (const d of [lap, pos]) d.style.opacity = hidden ? 0 : 1;
+      if (slot) {
+        const active = p.shield > 0 ? 'shield' : p.boost > 0 ? 'nitro' : null;
+        const id = p.item || active || (p.useFlash > 0 && p.lastUsed);
+        const item = ITEMS[id];
+        const state = p.spin > 0 ? 'Spin-out!' : p.item ? item.role : active ? item.role + ' · Active' : item ? item.role + ' · Used' : 'Item slot';
+        const key = id + state;
+        slot.hidden = hidden || p.finished;
+        if (key !== lastItem) {
+          slot.querySelector('.lbl').textContent = state;
+          slot.querySelector('.item-symbol').textContent = item?.icon ?? '◇';
+          slot.querySelector('.name').textContent = item?.name ?? 'Empty';
+          slot.dataset.role = item?.role ?? '';
+          slot.title = p.item ? `${item.role} · ${mobile ? 'Use item' : 'E or Enter'}` : state;
+          lastItem = key;
+        }
+      }
       const lapN = Math.max(1, Math.min(LAPS, p.lap || 1));
       $('pc-lapn').textContent = `${lapN} / ${LAPS}`;
       $('pc-time').textContent = fmt(st.phase === 'intro' ? 0 : p.finished ? p.finishTime : st.raceTime);

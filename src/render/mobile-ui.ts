@@ -4,10 +4,7 @@ import { element } from './hud'
 import { TiltSensor } from './tilt-sensor'
 import './mobile.css'
 
-export function touchEnabled(override: string | null) {
-  if (override === '0' || override === '1') return override === '1'
-  return matchMedia('(pointer: coarse) and (hover: none)').matches
-}
+export { touchEnabled } from '../game/mobile-input'
 
 function button(label: string, run?: () => void) {
   const el = document.createElement('button')
