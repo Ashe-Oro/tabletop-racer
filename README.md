@@ -16,12 +16,16 @@ browser. The game and artwork are embedded in that file.
 
 | Input | Action |
 | --- | --- |
-| Arrow keys or WASD | Accelerate, reverse, and steer |
+| Arrow keys or WASD | Accelerate, brake and reverse (Down or S), and steer |
 | Space or Shift | Handbrake and drift |
 | 1–4, C, or the car buttons | Select Stripe, Pickup, F1, or Taxi |
 | E or Enter | Use your item (Race mode) |
 | R or Restart | Start a new race with the selected car |
 | Overview | Toggle the full-table camera. Add `?overview=1` to open in this view. |
+
+On a phone, turn to landscape and tap **Tap to start**. Tilt to steer, or use
+the arrows if motion is unavailable. Hold **Gas** to accelerate or **Reverse**
+to brake and back up. Release the pedal to coast. Tap **Item** to use a pickup.
 
 Follow the chevrons and crumb trails, or use the minimap to find the next
 checkpoint. Pass all nine intermediate gates in order and cross the

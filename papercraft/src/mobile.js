@@ -13,11 +13,14 @@ export function createMobile(params, itemsEnabled, clearKeys, restart) {
     <div class="thumbs">
       <button class="thumb use" data-thumb="item"><b>◇</b>Use item</button>
       <div class="arrows" hidden><button class="thumb" data-thumb="left" aria-label="Steer left">◀</button><button class="thumb" data-thumb="right" aria-label="Steer right">▶</button></div>
-      <button class="thumb gas" data-thumb="gas">Gas</button>
+      <div class="pedals">
+        <button class="thumb reverse" data-thumb="reverse">Reverse</button>
+        <button class="thumb gas" data-thumb="gas">Gas</button>
+      </div>
     </div>
     <output class="motion-status" hidden></output>
     <button class="paper-pause" aria-label="Pause race">Ⅱ</button>
-    <section class="veil start"><div class="ticket"><h1>Tabletop Grand Prix</h1><p>Tilt to steer · Hold gas to drive</p><button class="action">Tap to start</button></div></section>
+    <section class="veil start"><div class="ticket"><h1>Tabletop Grand Prix</h1><p>Tilt to steer · Hold Gas to drive · Hold Reverse to brake and back up</p><button class="action">Tap to start</button></div></section>
     <section class="veil menu" hidden><div class="ticket"><h2>Race paused</h2>
       <label>Tilt sensitivity <select></select></label>
       <button class="centre">Re-centre tilt</button><button class="full">Full screen</button>

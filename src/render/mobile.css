@@ -36,8 +36,10 @@
   color: var(--ink); background: var(--cream); font-size: 18px; font-weight: bold;
 }
 .thumb.held > span { opacity: 1; transform: translateY(2px); }
-#mobile-ui .gas { right: env(safe-area-inset-right); width: min(200px, 29vw); height: min(200px, 55vh); justify-items: end; }
+#mobile-ui .gas { right: env(safe-area-inset-right); width: 136px; height: min(200px, 55vh); justify-items: end; }
 .gas > span { width: 96px; height: 96px; margin: 0 28px calc(28px + env(safe-area-inset-bottom)) 0; box-shadow: inset 0 0 0 7px var(--red); }
+#mobile-ui .reverse { right: calc(144px + env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+.reverse > span { width: 70px; height: 70px; font-size: 13px; box-shadow: inset 0 0 0 4px var(--gold); }
 #mobile-ui .item { left: env(safe-area-inset-left); width: min(180px, 26vw); height: min(180px, 50vh); }
 .item > span { width: 84px; height: 84px; margin: 0 0 calc(28px + env(safe-area-inset-bottom)) 28px; box-shadow: inset 0 0 0 6px var(--teal); font-size: 13px; }
 .item.empty > span { opacity: .56; }
@@ -65,8 +67,9 @@
 #rotate-phone i { width: 35px; height: 60px; border: 4px solid var(--cream); border-bottom: 8px solid var(--teal); border-radius: 6px; animation: rotate-device 2.4s infinite ease-in-out; }
 @keyframes rotate-device { 0%, 20% { transform: rotate(0); } 70%, 100% { transform: rotate(90deg); } }
 @media (prefers-reduced-motion: reduce) { #rotate-phone i { animation: none; transform: rotate(90deg); } }
-.mobile-toast { position: absolute; left: 50%; width: min(54vw, 36em); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 58px); transform: translateX(-50%); padding: 6px 12px; background: var(--ink); font-size: 12px; text-align: center; }
-#mobile-ui.finished :is(.thumb, #mobile-pause), .mobile-race:has(#mobile-ui.finished) :is(.hud-cell, #map) { visibility: hidden; }
+.mobile-toast { position: absolute; left: 50%; width: min(54vw, 36em); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px); transform: translateX(-50%); padding: 6px 12px; background: var(--ink); font-size: 12px; text-align: center; }
+#mobile-ui:is(.finished, :has(.mobile-overlay:not([hidden]))) :is(.thumb, #mobile-pause, .mobile-toast),
+.mobile-race:has(#mobile-ui.finished) :is(.hud-cell, #map) { visibility: hidden; }
 
 #tilt-debug {
   position: absolute; top: max(60px, calc(env(safe-area-inset-top) + 50px)); left: max(8px, env(safe-area-inset-left));
