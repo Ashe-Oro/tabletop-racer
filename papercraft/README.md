@@ -1,8 +1,8 @@
 # Tabletop Racer: papercraft edition
 
 A playable toy-car racer on a picnic table, built as a pop-up paper diorama in three.js. Every piece is printed
-cardstock: folded paper cars, a torn grey paper road, kerbs made of red and cream tabs, picnic clutter that springs up
-on hinges, gold pickup cards, and warm amber shadows. The whole table stays in focus.
+cardstock. The 680-unit picnic circuit covers four times its original area, with the same narrow road and toy cars.
+Drive past a flat cottage, orchard or windmill and it springs upright. Each piece stays open until the next race.
 
 ## Run
 
@@ -27,7 +27,7 @@ URL options: `?car=pickup|f1|taxi|stripe` sets the starting car. The kit's harne
 | E / Enter | use the held item |
 | Space | handbrake: slide the tail for a drift |
 | 1-4 | choose your car (striped racer, pickup, F1, taxi) during the countdown or on the results sheet |
-| R | restart the race (the table folds flat and pops back up) |
+| R / H | restart the race and fold the scenery flat for another first lap |
 | M | mute / unmute the paper sounds (sound starts after the first key press) |
 
 The race is 3 laps against 3 AI cars. A lap only counts once you have passed all checkpoints (at 25 %, 50 % and 75 %
@@ -35,13 +35,13 @@ of the lap). The HUD shows lap, race time, best lap and position. The results sh
 
 On a phone, turn to landscape and tap **Tap to start**. Hold **Gas** with your right thumb to drive forward.
 Hold **Reverse** beside it to brake and back up, then release to coast. Gas takes priority if you hold both.
-Tilt right or left to steer. A level phone goes straight within three degrees of neutral. Pause to set Low, Normal or High sensitivity,
+Tilt right or left to turn the wheels immediately. The car grips through a fast bend like Classic’s Stripe. A level phone goes straight within three degrees of neutral. Pause to set Low, Normal or High sensitivity,
 re-centre the phone, or enter full screen on supported browsers. If motion is unavailable, use the steering arrows. Keyboard driving
 takes over until you hold Gas or Reverse again. Use `?mobile=1` or `?mobile=0` to override detection.
 
 ## Track items
 
-Drive over one of the gold question-mark cards to fill an empty item slot. Five rows span the road, and a collected card returns
+Drive over one of the gold question-mark cards to fill an empty item slot. Ten rows of three span the road, and a collected card returns
 after four seconds. Press **E** or **Enter**, or tap **Use item** with your left thumb. Rivals collect and use the same cards.
 Add `?items=0` to race with a clear track and no items.
 
@@ -67,7 +67,8 @@ Add `?items=0` to race with a clear track and no items.
 - `src/props.js`: the picnic pieces (crosses, folded prisms, flat stepped stacks) and their prints.
 - `src/hud.js`, `src/mobile.js`, `src/drive.js` and `src/ui.css` implement race timing slips, touch controls and results.
 - `src/items.js` and `src/item-art.js` implement item simulation and reusable folded models.
-- `src/scenery.js` places the picnic pieces outside the kerbs.
+- `src/scenery.js` places the picnic pieces outside the kerbs and remembers which ones the player has visited.
+- `src/garden.js` draws the paper garden and cottages. `src/picnic.js` builds the scenery and connects each piece to its hinges.
 - `src/harness.js`, `src/papercraft/lib/`: the papercraft harness and kit, adapted for the mobile pause gate and full-frame focus.
 - Screenshots and a gameplay clip are in PIPELINE.md / the PR description.
 
@@ -75,7 +76,7 @@ Add `?items=0` to race with a clear track and no items.
 
 `state` (phase, time, lap, checkpoint, lap times, best, position, speed, slip), `cars()`, `setAutopilot(bool)`,
 `suggest()` (the AI's input for the player, used to drive with synthetic key events), `key(code, down)`,
-`teleport(frac, lat, speed)`, `selectCar(key)`, `restart()`, `look(x, z, dist)` / `lookOff()` (review framing).
+`teleport(frac, lat, speed)`, `popups()` (positions, trigger radii and hinge state), `selectCar(key)`, `restart()`, `look(x, z, dist)` / `lookOff()` (review framing).
 The papercraft harness hook `window.__papercraft` gives the fixed clock: `restart()`, `step(seconds, fps)`,
 `resume()`.
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MobileInput } from '../../src/game/mobile-input';
-import { buildTrack, TRACK_HALF, WALL } from './track.js';
+import { Car } from '../../src/game/car';
+import { MobileInput, tiltTarget } from '../../src/game/mobile-input';
+import { buildTrack, START_DISTANCE, TRACK_HALF, WALL } from './track.js';
 import { createGame, LAPS } from './game.js';
 import { sceneryLayout, clearOfRoad } from './scenery.js';
 import { driveControls } from './drive.js';
@@ -22,6 +23,59 @@ describe('paper car controls', () => {
     expect(driveControls(keys, input).steer).toBe(-1);
     input.release(1);
     expect(driveControls(keys, input)).toMatchObject({ throttle: 0, brake: 0, coast: true });
+  });
+  it.each(['low', 'normal', 'high'])('applies the shared %s tilt target on each physics tick, including release', sensitivity => {
+    const mobile = new MobileInput(), game = createGame(track, { mobile, itemsEnabled: false });
+    const player = game.addCar('stripe', 0);
+    game.state.player = player; game.reset(); game.state.phase = 'race';
+    mobile.roll = 7; mobile.center(); mobile.sensitivity = sensitivity; mobile.press(1, 'gas');
+    for (const angle of [0, 2.9, -2.9, 12, -12, 28, -28, 0, 2.9]) {
+      mobile.roll = mobile.neutral + angle;
+      const before = player.h;
+      game.step(dt);
+      expect(player.steer).toBe(-tiltTarget(mobile.roll, mobile.neutral, sensitivity) || 0);
+      if (Math.abs(angle) < 3) expect(player.h).toBe(before);
+    }
+  });
+  it.each([0.5, 1])('matches Stripe’s first-tick full-tilt yaw and lateral damping at speed fraction %s', fraction => {
+    const classic = new Car();
+    classic.heading = 0;
+    const speed = fraction * classic.speedCap;
+    classic.velocity = { x: speed, y: 0 };
+    classic.step(dt, { steer: 1, throttle: 1, handbrake: false }, []);
+    const classicRetention = Math.abs(classic.slip / (speed * Math.sin(classic.heading)));
+
+    const mobile = new MobileInput(), game = createGame(track, { mobile, itemsEnabled: false });
+    const p = game.addCar('stripe', 0);
+    game.state.player = p; game.reset(); game.state.phase = 'race';
+    const h = p.h;
+    p.vx = Math.sin(h) * fraction * game.P.vmax; p.vz = Math.cos(h) * fraction * game.P.vmax;
+    mobile.roll = 22; mobile.press(1, 'gas');
+    game.step(dt);
+    expect(p.steer).toBe(-1);
+    expect((h - p.h) / dt).toBeCloseTo(classic.heading / dt, 8);
+    // Forward velocity is unchanged by lateral damping. With zero initial slip, the raw
+    // lateral component after steering equals the new forward component times tan(turn).
+    const along = p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h);
+    expect(Math.abs(p.slip / (along * Math.tan(p.h - h)))).toBeCloseTo(classicRetention, 8);
+    mobile.roll = 2.9;
+    game.step(dt);
+    expect(p.steer).toBe(0); expect(p.yawRate).toBe(0);
+  });
+  it('lets the handbrake swing the tail on a brisk turn', () => {
+    function corner(handbrake) {
+      const game = createGame(track, { itemsEnabled: false }), p = game.addCar('stripe', 0);
+      game.state.player = p; game.reset(); game.state.phase = 'race';
+      p.vx = 28 * Math.sin(p.h); p.vz = 28 * Math.cos(p.h);
+      const initialHeading = p.h;
+      game.state.keys.add('ArrowLeft'); game.state.keys.add('ArrowUp');
+      if (handbrake) game.state.keys.add('Space');
+      for (let tick = 0; tick < 8; tick++) game.step(dt);
+      return { turn: p.h - initialHeading, slip: Math.abs(p.slip) };
+    }
+    const gripped = corner(false), drift = corner(true);
+    expect(drift.turn).toBeGreaterThan(gripped.turn * 1.25);
+    expect(drift.slip).toBeGreaterThan(gripped.slip * 2);
   });
   it('keeps independent keyboard throttle, reverse and handbrake until gas takes over', () => {
     const input = new MobileInput(), keys = new Set(['KeyW', 'KeyS', 'KeyA', 'Space']);
@@ -78,7 +132,7 @@ describe('paper car controls', () => {
       const player = game.addCar('stripe', 0);
       game.state.player = player;
       game.reset(); game.state.phase = 'race';
-      const p = track.at(24), nx = side * p.nx, nz = side * p.nz;
+      const p = track.at(START_DISTANCE), nx = side * p.nx, nz = side * p.nz;
       const clearance = () => WALL - (player.x - p.x) * nx - (player.z - p.z) * nz;
       Object.assign(player, {
         x: p.x + nx * (WALL - 2), z: p.z + nz * (WALL - 2), h: Math.atan2(nx, nz), idx: p.i,
@@ -132,7 +186,7 @@ describe('paper car controls', () => {
 });
 
 function car(distance = 0) {
-  const p = track.at(24 + distance);
+  const p = track.at(START_DISTANCE + distance);
   const c = { x: p.x, z: p.z, h: Math.atan2(p.tx, p.tz), idx: p.i, vx: 0, vz: 0 };
   resetLoadout(c);
   return c;
@@ -151,11 +205,11 @@ function advance(items, cars, frames) {
   for (let i = 0; i < frames; i++) items.step(dt, cars);
 }
 describe('paper items', () => {
-  it('places five collectible rows inside the kerbs and rolls every item', () => {
+  it('places ten three-lane collectible rows inside the kerbs and rolls every item', () => {
     const seen = new Set(), count = Object.keys(ITEMS).length;
     for (let i = 0; i < count; i++) {
       const items = createItems(track, () => (i + 0.5) / count);
-      expect(items.spots).toHaveLength(15);
+      expect(items.spots).toHaveLength(30);
       for (const p of items.spots) expect(track.distTo(p.x, p.z)).toBeLessThan(TRACK_HALF - 1);
       const c = Object.assign(car(), items.spots[0]);
       items.step(dt, [c]); seen.add(c.item);
@@ -227,6 +281,15 @@ describe('paper items', () => {
 });
 
 describe('picnic circuit', () => {
+  it('doubles the centreline and quadruples its bounding area while keeping toy-scale road width', () => {
+    const width = Math.max(...track.x) - Math.min(...track.x);
+    const depth = Math.max(...track.z) - Math.min(...track.z);
+    expect(track.L / 339.990).toBeCloseTo(2, 2);
+    expect(width / 115.223).toBeCloseTo(2, 2);
+    expect(depth / 68.470).toBeCloseTo(2, 2);
+    expect(width * depth / 7889.352).toBeCloseTo(4, 2);
+    expect(TRACK_HALF).toBe(5.6);
+  });
   it('keeps the footprint of every picnic group beyond the road and kerbs', () => {
     const scenery = sceneryLayout(track);
     expect(scenery.length).toBeGreaterThan(30);
@@ -251,15 +314,19 @@ describe('picnic circuit', () => {
     const game = createGame(track, { itemsEnabled: enabled, random: () => ((seed = seed * 16807 % 2147483647) / 2147483647) });
     for (let i = 0; i < 4; i++) game.addCar('car' + i, i).ai = { skill: 0.95, lane: i - 1.5, seed: i, wob: 0 };
     game.state.player = game.cars[3]; game.state.autopilot = true; game.reset();
-    const checkpoints = [], player = game.state.player;
-    let last = 0, sawItem = false;
+    const checkpoints = game.cars.map(() => []);
+    const last = game.cars.map(() => 0), player = game.state.player;
+    let sawItem = false;
+    expect(game.cps.map(i => i / track.N)).toEqual([0.25, 0.5, 0.75]);
     for (let i = 0; i < 180 * 60 && game.cars.some(c => !c.finished); i++) {
       game.step(dt);
       sawItem ||= game.cars.some(c => c.item);
-      if (player.cp !== last) checkpoints.push(player.cp);
-      last = player.cp;
+      for (const [slot, c] of game.cars.entries()) {
+        if (c.cp !== last[slot]) checkpoints[slot].push(c.cp);
+        last[slot] = c.cp;
+      }
     }
-    expect(checkpoints).toEqual(Array(LAPS).fill([1, 2, 3, 0]).flat());
+    for (const sequence of checkpoints) expect(sequence).toEqual(Array(LAPS).fill([1, 2, 3, 0]).flat());
     expect(game.state.phase).toBe('finished');
     expect(game.state.finishOrder).toHaveLength(4);
     for (const c of game.cars) expect(c.laps).toHaveLength(LAPS);

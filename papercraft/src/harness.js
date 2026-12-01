@@ -269,13 +269,37 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
    * (the same along any polyline, e.g. P2.pathLine(ctrl).pts: across the view too), drifts(fn, { n, inside }) (marks gathered
    * in drifts: fn(px, py) at clustered sheet positions) }. Then the paper is multiplied in and the sheet laid down.
    */
-  function printGround(draw, { ppu = 22, seed = 20 } = {}) {
+  function printGround(draw, { ppu = 22, seed = 20, detailArea } = {}) {
+    // Print the racing surface at chase resolution. Only the opening overview sees the outer
+    // margins, which need fewer texels. All tiles use the same world coordinates and seed.
+    const b = bounds, d = detailArea;
+    const sheet = d ? null : printTile(draw, ppu, seed, b, 1);
+    if (d) {
+      const mid = (d.x0 + d.x1) / 2;
+      printTile(draw, ppu, seed, { ...d, x1: mid }, 1);
+      printTile(draw, ppu, seed, { ...d, x0: mid }, 1);
+      printTile(draw, ppu, seed, { ...b, z1: d.z0 }, 0.25);
+      printTile(draw, ppu, seed, { ...b, z0: d.z1 }, 0.25);
+      printTile(draw, ppu, seed, { ...d, x0: b.x0, x1: d.x0 }, 0.25);
+      printTile(draw, ppu, seed, { ...d, x0: d.x1, x1: b.x1 }, 0.25);
+    }
+    const farMap = paper.map.clone(); farMap.repeat.set(160, 160); farMap.needsUpdate = true;
+    const beyond = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), paperMaterial({ color: ground, map: farMap }));
+    beyond.rotation.x = -Math.PI / 2; beyond.position.y = -0.02; beyond.receiveShadow = true;
+    scene.add(beyond);
+    return sheet;
+  }
+  function printTile(draw, ppu, seed, tile, resolution) {
     const G = bounds, gw = G.x1 - G.x0, gd = G.z1 - G.z0, W = Math.round(gw * ppu), H = Math.round(gd * ppu), rnd = P2.rng(seed);
     // the sheet prints finer with the frame (PRINT), inside browser canvas limits; draw works in ppu pixels regardless
-    const k = Math.min(PRINT, 16000 / Math.max(W, H), Math.sqrt(1.2e8 / (W * H))), dens = gw * gd / AREA0;
-    const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+    const tw = tile.x1 - tile.x0, td = tile.z1 - tile.z0;
+    const k = Math.min(PRINT * resolution, renderer.capabilities.maxTextureSize / (ppu * Math.max(tw, td)),
+      Math.sqrt(1.2e8 / (tw * td * ppu * ppu))), dens = gw * gd / AREA0;
+    const c = document.createElement('canvas');
+    c.width = Math.round(tw * ppu * k); c.height = Math.round(td * ppu * k);
     const g = c.getContext('2d');
-    g.setTransform(k, 0, 0, k, 0, 0);
+    const sx = c.width / (tw * ppu), sz = c.height / (td * ppu);
+    g.setTransform(sx, 0, 0, sz, (G.x0 - tile.x0) * ppu * sx, (G.z0 - tile.z0) * ppu * sz);
     const X = (x) => (x - G.x0) * ppu, Z = (z) => (z - G.z0) * ppu;
     g.fillStyle = ground; g.fillRect(0, 0, W, H);
     const washes = (cols, { scales = [[60, 180, 460, 0.3], [200, 50, 150, 0.2], [700, 10, 34, 0.12]] } = {}) => {
@@ -363,13 +387,11 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(paper.sheet, 'repeat'); g.fillRect(0, 0, W, H); // the paper shows through
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const mat = paperMaterial({ map: tex, normalMap: paper.normalMap.clone(), normalScale: 0.9 });
-    mat.normalMap.repeat.set((G.x1 - G.x0) / 5, (G.z1 - G.z0) / 5); mat.normalMap.needsUpdate = true;
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(G.x1 - G.x0, G.z1 - G.z0), mat);
-    sheet.rotation.x = -Math.PI / 2; sheet.position.set((G.x0 + G.x1) / 2, 0, (G.z0 + G.z1) / 2); sheet.receiveShadow = true;
-    const farMap = paper.map.clone(); farMap.repeat.set(160, 160); farMap.needsUpdate = true; // plain card beyond the print
-    const beyond = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), paperMaterial({ color: ground, map: farMap }));
-    beyond.rotation.x = -Math.PI / 2; beyond.position.y = -0.02; beyond.receiveShadow = true;
-    scene.add(sheet, beyond);
+    mat.normalMap.repeat.set(tw / 5, td / 5);
+    mat.normalMap.offset.set((tile.x0 - G.x0) / 5, (G.z1 - tile.z1) / 5); mat.normalMap.needsUpdate = true;
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(tw, td), mat);
+    sheet.rotation.x = -Math.PI / 2; sheet.position.set((tile.x0 + tile.x1) / 2, 0, (tile.z0 + tile.z1) / 2); sheet.receiveShadow = true;
+    scene.add(sheet);
     return sheet;
   }
 

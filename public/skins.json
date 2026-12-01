@@ -43,7 +43,7 @@
       "id": "papercraft",
       "name": "Papercraft",
       "tagline": "Pop-up paper diorama",
-      "description": "Tilt or use the keyboard to race folded paper cars around a pop-up picnic. Collect gold cards for darts, ink slicks, shields and boosts.",
+      "description": "Tilt to steer a paper car around a picnic table four times its original size. Race for gold item cards and watch the scenery unfold as you drive past.",
       "path": "/papercraft/",
       "thumb": "/skins/papercraft.svg",
       "tags": ["three.js", "paper", "experimental"]

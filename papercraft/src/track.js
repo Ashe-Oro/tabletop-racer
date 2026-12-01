@@ -3,12 +3,14 @@
 
 export const TRACK_HALF = 5.6;          // half width of the drivable paper road (car width ~1.9, length 3.6)
 export const WALL = TRACK_HALF + 0.45;  // where the kerb tabs stand (lateral distance from the centreline)
+export const START_DISTANCE = 48;      // arc distance to the chequered line
+export const CLOTH = { x0: 24, x1: 80 };
 
 // control points (x, z) on the table, in driving order. The camera looks toward -z, so the start straight on the
 // left runs UP the screen (the chase camera sits behind the cars there) under the start gantry.
 const CTRL = [
-  [-55, 16], [-57, 0], [-56, -16], [-50, -31], [-36, -37], [-22, -30], [-12, -16], [0, -10], [14, -18],
-  [24, -32], [40, -36], [54, -28], [58, -12], [50, 2], [38, 8], [34, 20], [24, 30], [6, 31], [-12, 26], [-30, 30], [-46, 29],
+  [-110, 32], [-114, 0], [-112, -32], [-100, -62], [-72, -74], [-44, -60], [-24, -32], [0, -20], [28, -36],
+  [48, -64], [80, -72], [108, -56], [116, -24], [100, 4], [76, 16], [68, 40], [48, 60], [12, 62], [-24, 52], [-60, 60], [-92, 58],
 ];
 
 function catmull(p0, p1, p2, p3, t) {

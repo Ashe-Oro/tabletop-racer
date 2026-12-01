@@ -1,6 +1,6 @@
 // Fixed-clock item simulation. Distances are in the paper table's world units.
 import { BOMB_ARM, BOMB_FUSE, NITRO_DURATION, OIL_LIFE, PICKUP_RESPAWN, SHOTGUN_SPREAD, rivalWantsItem } from '../../src/game/item-rules';
-import { WALL } from './track.js';
+import { START_DISTANCE, WALL } from './track.js';
 
 export const ITEMS = {
   bullet:  { name: 'Paper Dart', icon: '➤', role: 'Offensive' },
@@ -35,8 +35,9 @@ export function wantsItem(car, traffic, straight, hazards, darts) {
 
 export function createItems(track, random = Math.random, effect = () => {}) {
   const spots = [], darts = [], hazards = [];
-  for (const fraction of [0.055, 0.25, 0.45, 0.65, 0.85]) {
-    const p = track.at(24 + fraction * track.L);
+  const rowCount = 10;
+  for (let row = 0; row < rowCount; row++) {
+    const p = track.at(START_DISTANCE + (row + 0.4) * track.L / rowCount);
     for (const lane of [-3.4, 0, 3.4]) {
       spots.push({ x: p.x + p.nx * lane, z: p.z + p.nz * lane, cooldown: 0 });
     }
