@@ -33,10 +33,11 @@ URL options: `?car=pickup|f1|taxi|stripe` sets the starting car. The kit's harne
 The race is 3 laps against 3 AI cars. A lap only counts once you have passed all checkpoints (at 25 %, 50 % and 75 %
 of the lap). The HUD shows lap, race time, best lap and position. The results sheet slides up when you finish.
 
-On a phone, turn to landscape and tap **Tap to start**. Hold **Gas** with your right thumb and release to coast.
+On a phone, turn to landscape and tap **Tap to start**. Hold **Gas** with your right thumb to drive forward.
+Hold **Reverse** beside it to brake and back up, then release to coast. Gas takes priority if you hold both.
 Tilt right or left to steer. A level phone goes straight within three degrees of neutral. Pause to set Low, Normal or High sensitivity,
 re-centre the phone, or enter full screen on supported browsers. If motion is unavailable, use the steering arrows. Keyboard driving
-takes over until you hold Gas again. Use `?mobile=1` or `?mobile=0` to override detection.
+takes over until you hold Gas or Reverse again. Use `?mobile=1` or `?mobile=0` to override detection.
 
 ## Track items
 

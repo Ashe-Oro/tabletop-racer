@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.5.1 — Reverse to get off the wall
+
+- Classic and Papercraft now have a Reverse button next to Gas on phones. Hold it to brake, then back away from a wall. Keep steering as you reverse to line up with the track.
+- Release Reverse to coast to a stop. Gas wins if you hold both pedals. On a keyboard, hold S or Down to brake and reverse.
+
 ## 3.5.0 — Papercraft: motion controls, items, open road
 
 - On phones, turn to landscape, tap to start, tilt to steer and hold Gas. Pause to change sensitivity or re-centre. On-screen arrows appear when motion is unavailable.

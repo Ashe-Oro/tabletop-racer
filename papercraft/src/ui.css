@@ -24,14 +24,16 @@
 #paper-controls .rotate p { margin: 0; }
 #paper-controls .paper-pause { position: absolute; top: max(8px,env(safe-area-inset-top)); right: max(8px,env(safe-area-inset-right)); width: 44px; height: 44px; font: bold 24px Georgia, serif; }
 #paper-controls .thumb { min-width: 55px; min-height: 48px; font: bold 16px Georgia,serif; text-transform: uppercase; letter-spacing: .06em; }
-#paper-controls .gas, #paper-controls .use, #paper-controls .arrows { position: absolute; bottom: max(12px,env(safe-area-inset-bottom)); }
+#paper-controls .pedals, #paper-controls .use, #paper-controls .arrows { position: absolute; bottom: max(12px,env(safe-area-inset-bottom)); }
 #paper-controls .use { left: max(14px,env(safe-area-inset-left)); width: 98px; height: 58px; transform: rotate(-2deg); font-size: 13px; }
 #paper-controls .use b { display: block; font-size: 21px; }
 #paper-controls .use.loaded { background-color: #f3ce75; }
-#paper-controls .gas { right: max(14px,env(safe-area-inset-right)); width: 92px; height: 62px; transform: rotate(2deg); background: #41634c; color: #fff3d3; font-style: italic; font-size: 23px; }
+#paper-controls .pedals { right: max(14px,env(safe-area-inset-right)); display: flex; align-items: end; gap: 12px; }
+#paper-controls .gas { width: 92px; height: 62px; transform: rotate(2deg); background: #41634c; color: #fff3d3; font-style: italic; font-size: 23px; }
+#paper-controls .reverse { width: 84px; height: 50px; transform: rotate(-1deg); font-size: 14px; }
 #paper-controls .thumb.held { translate: 0 2px; box-shadow: none; }
 #paper-controls .arrows { left: calc(max(14px,env(safe-area-inset-left)) + 110px); display: flex; gap: 7px; }
-#paper-controls .motion-status { position: absolute; bottom: 77px; left: 14px; width: min(330px, 46vw); box-sizing: border-box; padding: 6px 9px; background: #faedce; font-size: 13px; line-height: 1.18; border-left: 3px solid #a84930; }
+#paper-controls .motion-status { position: absolute; bottom: calc(max(12px,env(safe-area-inset-bottom)) + 65px); left: max(14px,env(safe-area-inset-left)); width: min(330px, 46vw); box-sizing: border-box; padding: 6px 9px; background: #faedce; font-size: 13px; line-height: 1.18; border-left: 3px solid #a84930; }
 #paper-controls:not(.playing) output { display: none; }
 #paper-controls pre { position: absolute; top: 58px; right: 6px; margin: 0; background: #fff0d6ed; font-size: 10px; }
 #paper-controls .again { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; }

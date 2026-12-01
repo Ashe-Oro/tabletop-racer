@@ -3,7 +3,7 @@ import { clamp } from './geometry'
 
 export const tiltLocks = { low: 28, normal: 22, high: 16 } as const
 export type Sensitivity = keyof typeof tiltLocks
-export type Thumb = 'gas' | 'item' | 'left' | 'right'
+export type Thumb = 'gas' | 'reverse' | 'item' | 'left' | 'right'
 
 export interface TiltScreen {
   angle?: number
@@ -108,7 +108,7 @@ export function tiltTarget(roll: number, neutral: number, sensitivity: Sensitivi
 
 export class MobileInput {
   private readonly pointers = new Map<number, Thumb>()
-  private driveSource?: 'keyboard' | 'gas'
+  private driveSource?: 'keyboard' | 'touch'
   private itemPending = false
   roll = 0
   neutral = 0
@@ -121,7 +121,7 @@ export class MobileInput {
   press(id: number, thumb: Thumb) {
     if (this.pointers.has(id)) return
     this.pointers.set(id, thumb)
-    if (thumb === 'gas') this.driveSource = 'gas'
+    if (thumb === 'gas' || thumb === 'reverse') this.driveSource = 'touch'
     if (thumb === 'item') this.itemPending = true
   }
 
@@ -156,10 +156,10 @@ export class MobileInput {
     this.target = this.fallback ? Number(this.held('right')) - Number(this.held('left'))
       : tiltTarget(this.roll, this.neutral, this.sensitivity)
     this.steer = this.target
-    const gas = this.held('gas')
-    if (gas && !drivingKeyHeld) this.driveSource = 'gas'
+    const throttle = this.held('gas') ? 1 : this.held('reverse') ? -1 : 0
+    if (throttle !== 0 && !drivingKeyHeld) this.driveSource = 'touch'
     this.lastControls = drivingKeyHeld || this.driveSource === 'keyboard' ? keyboard
-      : { steer: this.steer, throttle: Number(gas), regen: this.driveSource === 'gas' && !gas, handbrake: false }
+      : { steer: this.steer, throttle, regen: this.driveSource === 'touch' && throttle === 0, handbrake: false }
     return this.lastControls
   }
 }

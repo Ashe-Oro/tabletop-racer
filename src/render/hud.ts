@@ -70,6 +70,8 @@ export class Hud {
   }
 
   constructor(totalLaps: number, autopilot: boolean, private readonly track: GameTrack) {
+    document.querySelector('.controls > div')?.insertAdjacentHTML('afterend',
+      '<div><kbd>S</kbd><span class="or">/</span><kbd>↓</kbd> Brake / reverse</div>')
     const { gates, route } = track
     const { width, height } = track.definition.table
     this.mapScale = Math.min((this.map.width - 16) / width, (this.map.height - 16) / height)

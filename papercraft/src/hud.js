@@ -65,7 +65,7 @@ export function createHUD(itemsEnabled, mobile) {
   const slot = itemsEnabled && el('pc-item', 'tag', '<div class="lbl"></div><div class="item-name"><span class="item-symbol"></span><span class="name"></span></div>', 67);
   if (slot) slot.setAttribute('aria-live', 'polite');
   let lastItem;
-  el('pc-hint', 'tag', `<b>Drive</b> arrows / WASD &nbsp;·&nbsp; <b>Drift</b> space &nbsp;·&nbsp; ${itemsEnabled ? '<b>Item</b> E / Enter &nbsp;·&nbsp; ' : ''} <b>Car</b> 1–4 &nbsp;·&nbsp; <b>Restart</b> R &nbsp;·&nbsp; <b>Sound</b> M`, 31);
+  el('pc-hint', 'tag', `<b>Drive</b> arrows / WASD &nbsp;·&nbsp; <b>Brake / reverse</b> ↓ / S &nbsp;·&nbsp; <b>Drift</b> space &nbsp;·&nbsp; ${itemsEnabled ? '<b>Item</b> E / Enter &nbsp;·&nbsp; ' : ''} <b>Car</b> 1–4 &nbsp;·&nbsp; <b>Restart</b> R &nbsp;·&nbsp; <b>Sound</b> M`, 31);
   const sel = el('pc-select', '', ORDER.map((k, i) => `<div class="tag" data-k="${k}" style="--r:${[-2, 1, -1, 2][i]}deg"><span class="sw" style="background:${DESIGNS[k].body}"></span><span class="lbl">${i + 1}</span> <span class="sm">${DESIGNS[k].name}</span></div>`).join(''));
   [...sel.children].forEach((c, i) => { c.style.clipPath = tornClip(40 + i, 10, 1.2); });
   const sheet = el('pc-sheet', 'tag', '', 0);

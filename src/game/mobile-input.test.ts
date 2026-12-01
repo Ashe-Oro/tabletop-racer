@@ -163,23 +163,39 @@ describe('landscape steering', () => {
     expect(car.heading).toBe(heading)
   })
 
-  it('preserves keyboard throttle, steering and coast until gas takes over', () => {
+  it('gives gas priority over reverse regardless of which pedal was touched first', () => {
+    const input = new MobileInput()
+    input.press(1, 'reverse')
+    expect(input.controls()).toMatchObject({ throttle: -1, regen: false })
+    input.press(2, 'gas')
+    expect(input.controls().throttle).toBe(1)
+    input.release(1)
+    input.press(3, 'reverse')
+    expect(input.controls().throttle).toBe(1)
+    input.release(2)
+    expect(input.controls().throttle).toBe(-1)
+    input.release(3)
+    expect(input.controls()).toMatchObject({ throttle: 0, regen: true })
+  })
+
+  it.each(['gas', 'reverse'] as const)('preserves keyboard brake, steering and coast until %s takes over', thumb => {
     const input = new MobileInput()
     const coast = { steer: 0, throttle: 0, handbrake: false }
-    const drive = { ...coast, throttle: 1 }
+    const brake = { ...coast, throttle: -1 }
     input.roll = 22
     expect(input.controls().regen).toBeFalsy()
     input.useKeyboard()
-    expect(input.controls(drive, true)).toEqual(drive)
+    expect(input.controls(brake, true)).toEqual(brake)
     expect(input.controls(coast)).toEqual(coast)
-    input.press(4, 'gas')
-    expect(input.controls().throttle).toBe(1)
+    input.press(4, thumb)
+    input.useKeyboard()
+    expect(input.controls(coast, true)).toEqual(coast) // Opposing drive keys cancel.
+    expect(input.controls()).toMatchObject({ throttle: thumb === 'gas' ? 1 : -1, steer: 1, regen: false })
     input.release(4)
     expect(input.controls().regen).toBe(true)
     input.useKeyboard()
-    expect(input.controls(coast, true)).toEqual(coast) // Opposing drive keys cancel.
     expect(input.controls(coast)).toEqual(coast)
-    input.press(5, 'gas')
+    input.press(5, thumb)
     input.release(5)
     input.resetDriveSource()
     expect(input.controls().regen).toBeFalsy()
@@ -194,6 +210,19 @@ describe('landscape steering', () => {
     input.release(7)
     for (let i = 0; i < 30; i++) car.step(1 / 120, input.controls(), [])
     expect(car.speed).toBeCloseTo(200 - 685 * 0.55 / 4)
+    for (let i = 0; i < 120; i++) car.step(1 / 120, input.controls(), [])
+    expect(car.speed).toBe(0)
+  })
+
+  it('brakes through zero under a held reverse thumb and comes to rest after release', () => {
+    const car = new Car()
+    car.heading = 0
+    car.velocity = { x: 100, y: 0 }
+    const input = new MobileInput()
+    input.press(7, 'reverse')
+    for (let i = 0; i < 120; i++) car.step(1 / 120, input.controls(), [])
+    expect(car.velocity.x).toBeLessThan(0)
+    input.release(7)
     for (let i = 0; i < 120; i++) car.step(1 / 120, input.controls(), [])
     expect(car.speed).toBe(0)
   })

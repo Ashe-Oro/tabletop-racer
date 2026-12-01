@@ -2,9 +2,10 @@
 
 Use the `papercraft` skill (.claude/skills/papercraft/SKILL.md; read it and the references it points to before writing code). Build a **playable** pop-up papercraft version of Tabletop Racer in this folder.
 
-## v3.5.0 update
+## v3.5.1 update
 
-Landscape touch controls use direct tilt, a right-thumb gas pedal, left-thumb item use, fallback arrows and a pause menu.
+Landscape touch controls use direct tilt, Gas and Reverse under the right thumb, left-thumb item use, fallback arrows and a pause menu.
+Holding Reverse brakes the car and then backs it away from kerbs. Release to coast or hold Gas to drive forward.
 Five rows of gold cards supply darts, spread shots, bombs, ink slicks, shields and nitro to all four drivers. Picnic scenery
 stays beyond the kerbs. The overview, race and finish use full-frame focus. See README.md for controls and URL switches.
 

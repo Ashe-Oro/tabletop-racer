@@ -96,7 +96,7 @@ export class MobileUI {
     const name = document.createElement('h2')
     name.textContent = trackName
     const hint = document.createElement('p')
-    hint.textContent = 'Tilt to steer · Hold gas to drive'
+    hint.textContent = 'Tilt to steer · Hold Gas to drive · Hold Reverse to brake and back up'
     this.panel.className = 'mobile-overlay'
     this.start.id = 'mobile-start'
     const begin = () => this.begin()
@@ -138,7 +138,7 @@ export class MobileUI {
     this.rotate.append(phone, prompt)
     this.toast.className = 'mobile-toast'
     this.toast.hidden = true
-    this.root.append(thumb('gas', 'Gas'), this.item, this.arrows, this.toast, this.pause,
+    this.root.append(thumb('gas', 'Gas'), thumb('reverse', 'Reverse'), this.item, this.arrows, this.toast, this.pause,
       this.panel, this.menu, this.rotate)
     if (debugTilt) {
       this.debug = document.createElement('pre')

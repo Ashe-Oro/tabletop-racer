@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MobileInput } from '../../src/game/mobile-input';
-import { buildTrack, TRACK_HALF } from './track.js';
+import { buildTrack, TRACK_HALF, WALL } from './track.js';
 import { createGame, LAPS } from './game.js';
 import { sceneryLayout, clearOfRoad } from './scenery.js';
 import { driveControls } from './drive.js';
@@ -33,6 +33,79 @@ describe('paper car controls', () => {
     input.press(1, 'gas');
     expect(driveControls(keys, input).steer).toBe(-1);
   });
+  it('lets a driving key take over from Reverse, then restores the held thumb and tilt', () => {
+    const input = new MobileInput(), keys = new Set();
+    input.roll = 22;
+    input.press(1, 'reverse');
+    expect(driveControls(keys, input)).toMatchObject({ throttle: 0, brake: 1, steer: -1, coast: false });
+    input.useKeyboard();
+    keys.add('ArrowUp');
+    expect(driveControls(keys, input)).toEqual({ throttle: 1, brake: 0, steer: 0, hand: false });
+    keys.clear();
+    expect(driveControls(keys, input)).toMatchObject({ throttle: 0, brake: 1, steer: -1 });
+    input.press(2, 'gas');
+    expect(driveControls(keys, input)).toMatchObject({ throttle: 1, brake: 0, coast: false });
+    input.release(2);
+    expect(driveControls(keys, input).brake).toBe(1);
+  });
+  it('brakes forward motion into capped reverse and coasts to rest when the thumb lifts', () => {
+    const mobile = new MobileInput(), game = createGame(track, { mobile, itemsEnabled: false });
+    const player = game.addCar('stripe', 0);
+    game.state.player = player;
+    game.reset(); game.state.phase = 'race';
+    const p = track.at(20);
+    Object.assign(player, { x: p.x, z: p.z, h: Math.atan2(p.tx, p.tz), vx: 12 * p.tx, vz: 12 * p.tz, idx: p.i });
+    const speed = () => player.vx * Math.sin(player.h) + player.vz * Math.cos(player.h);
+    mobile.press(1, 'reverse');
+    for (let i = 0; i < 12; i++) game.step(dt);
+    expect(speed()).toBeGreaterThan(0);
+    expect(speed()).toBeLessThan(4);
+    for (let i = 0; i < 60; i++) game.step(dt);
+    expect(speed()).toBeCloseTo(-game.P.reverse, 5);
+    mobile.release(1);
+    for (let i = 0; i < 30; i++) {
+      const before = speed();
+      game.step(0.05);
+      expect(speed()).toBeGreaterThanOrEqual(before - 1e-8);
+      expect(speed()).toBeLessThan(1e-8);
+    }
+    expect(speed()).toBeCloseTo(0, 8);
+  });
+  it.each([['KeyS', -1], ['ArrowDown', 1], ['reverse thumb', 1]])(
+    'clears a head-on kerb monotonically with %s and steers while backing away', (control, side) => {
+      const mobile = control === 'reverse thumb' ? new MobileInput() : undefined;
+      const game = createGame(track, { mobile, itemsEnabled: false });
+      const player = game.addCar('stripe', 0);
+      game.state.player = player;
+      game.reset(); game.state.phase = 'race';
+      const p = track.at(24), nx = side * p.nx, nz = side * p.nz;
+      const clearance = () => WALL - (player.x - p.x) * nx - (player.z - p.z) * nz;
+      Object.assign(player, {
+        x: p.x + nx * (WALL - 2), z: p.z + nz * (WALL - 2), h: Math.atan2(nx, nz), idx: p.i,
+      });
+      game.state.keys.add('ArrowUp');
+      for (let i = 0; i < 45; i++) game.step(dt);
+      const contact = clearance();
+      expect(contact).toBeLessThan(1.2);
+      expect(Math.hypot(player.vx, player.vz)).toBeLessThan(1);
+      game.state.keys.clear();
+      if (mobile) mobile.press(1, 'reverse');
+      else game.state.keys.add(control);
+      for (let i = 0; i < 45; i++) {
+        const previous = clearance();
+        game.step(dt);
+        expect(clearance()).toBeGreaterThan(previous);
+      }
+      expect(clearance() - contact).toBeGreaterThan(3);
+      expect(player.vx * nx + player.vz * nz).toBeLessThan(-8);
+      const heading = player.h;
+      if (mobile) { mobile.fallback = true; mobile.press(2, 'left'); }
+      else game.state.keys.add('ArrowLeft');
+      for (let i = 0; i < 18; i++) game.step(dt);
+      expect(player.h).toBeLessThan(heading - 0.3);
+      expect(clearance() - contact).toBeGreaterThan(5);
+    },
+  );
   it('coasts to rest without reversing on low frame rates after releasing Gas', () => {
     const mobile = new MobileInput(), game = createGame(track, { mobile, itemsEnabled: false });
     const player = game.addCar('stripe', 3);

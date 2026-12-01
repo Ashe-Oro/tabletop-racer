@@ -131,6 +131,28 @@ describe('picnic-scale car', () => {
     expect(car.collisions).toBe(1)
   })
 
+  it('backs steadily away after driving nose-first into the table wall', () => {
+    const car = new Car()
+    car.heading = 0
+    const nose = car.axle + car.radius
+    car.position = { x: tableWidth - nose - 2, y: 900 }
+    car.velocity.x = 24
+    const clearance = () => tableWidth - car.position.x - nose
+
+    for (let i = 0; i < 60; i++) car.step(dt, forward, [])
+    expect(car.collisions).toBeGreaterThan(0)
+    expect(clearance()).toBeLessThan(0.1)
+    expect(car.speed).toBeLessThan(8)
+
+    for (let i = 0; i < 90; i++) {
+      const previous = clearance()
+      car.step(dt, reverse, [])
+      expect(clearance()).toBeGreaterThan(previous)
+    }
+    expect(clearance()).toBeGreaterThan(2 * nose)
+    expect(car.velocity.x).toBeLessThan(-60)
+  })
+
   it('starts from rest with steering held and reverses its turn once when braking into reverse', () => {
     const car = new Car()
     const heading = car.heading
