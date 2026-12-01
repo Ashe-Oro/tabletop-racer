@@ -137,7 +137,7 @@ export function flatStack(layers) {
   const g = new THREE.Group();
   for (const L of layers) { L.mesh.rotation.z = L.rot || 0; g.add(L.mesh); }
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  g.userData.follow = (p) => layers.forEach((L, i) => { const e = Math.max(0, p) * (0.6 + 0.4 * sm(i * 0.1, 0.6 + i * 0.1, p)); L.mesh.position.y = 0.03 + L.y * e; });
+  g.userData.follow = (p) => layers.forEach((L, i) => { const e = Math.max(0, p) * (0.6 + 0.4 * sm(i * 0.1, 0.6 + i * 0.1, p)); L.mesh.position.y = 0.03 + i * 0.012 * (1 - e) + L.y * e; });
   g.userData.follow(1);
   return g;
 }
@@ -211,6 +211,30 @@ export function lemonSlice(H, seed = 51, r0 = 1.9) {
   }, { seed, thickness: 0.15 });
   return flatStack([{ mesh: m, y: 0.1 }]);
 }
+// A folded strip of gingham stock supports a loose item when its card rises.
+// Both legs pivot from the ridge so their lower edges stay on the table.
+export function paperRest(H, art, { foot, ridge, width, angle, seed }) {
+  const root = new THREE.Group(), hinge = new THREE.Group(), rest = new THREE.Group();
+  root.add(hinge, rest); hinge.add(art);
+  hinge.position.z = foot; art.position.z = -foot; rest.position.z = ridge;
+  const reach = foot - ridge, legLength = reach * Math.sin(angle) * 1.23;
+  const pts = [[-width / 2, 0], [width / 2, 0], [width / 2, -legLength], [-width / 2, -legLength]];
+  const materials = H.printed(pts, P => gingham(P, 0.52), {res: 0.65});
+  const legs = [-1, 1].map(() => {
+    const card = makeCard(pts, {materials, seed}); rest.add(card); return card;
+  });
+  root.userData.follow = p => {
+    const pitch = angle * Math.max(0, p);
+    hinge.rotation.x = pitch;
+    const height = reach * Math.sin(pitch);
+    rest.position.set(0, 0.045 + height, foot - reach * Math.cos(pitch));
+    const fold = Math.acos(Math.min(1, height / legLength));
+    legs[0].rotation.x = fold; legs[1].rotation.x = -fold;
+    art.userData.follow(p);
+  };
+  return root;
+}
+
 export function fork(H, seed = 61) {
   // a die-cut fork, 14 long, lying along its local y (head at +y)
   const pts = [[-0.45, 0], [0.45, 0], [0.55, 6.6], [0.45, 8.1], [1.15, 9.4], [1.2, 12.6], [0.85, 12.6], [0.8, 10.0], [0.45, 10.0], [0.42, 12.9], [0.1, 12.9], [0.08, 10.0], [-0.08, 10.0], [-0.1, 12.9], [-0.42, 12.9], [-0.45, 10.0], [-0.8, 10.0], [-0.85, 12.6], [-1.2, 12.6], [-1.15, 9.4], [-0.45, 8.1], [-0.55, 6.6]];
@@ -235,9 +259,21 @@ const wickerPrint = (dark = false) => (P) => {
   P.layer((g) => { g.fillRect(box.x0 - 1, box.y1 - 0.55, box.w + 2, 0.55); g.fillRect(box.x0 - 1, box.y0, box.w + 2, 0.4); }, C.wickerDark, { lip: 0.6, shadow: 0.7 });
   P.innerShade('#4a2a10', { alpha: 0.3, blurPx: 10 });
 };
+// The prism kit centres an upright volume by translating its body away from its hinge.
+// Bring that offset in as the book opens so the folded net lies directly on the page.
+function picnicPrism(footprint, opts) {
+  const node = prismFold(footprint, { ...opts, center: true });
+  const body = node.children[0], standingZ = body.position.z, follow = node.userData.follow;
+  node.userData.follow = p => {
+    follow(p);
+    body.position.z = standingZ * Math.min(1, Math.max(0, p));
+  };
+  return node;
+}
+
 export function basket(H, x, z) {
   const w = 17, d = 11, h = 7;
-  const node = prismFold([[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]], { h, roof: 'flat', center: true, paper: H.paper, seed: 801, paints: { wall: wickerPrint(false), roof: (P) => { wickerPrint(true)(P); } }, print: H.cardOpts(x, z) });
+  const node = picnicPrism([[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]], { h, roof: 'flat', paper: H.paper, seed: 801, paints: { wall: wickerPrint(false), roof: (P) => { wickerPrint(true)(P); } }, print: H.cardOpts(x, z) });
   H.popup(null, null, { node, x, z, height: h, yaw: 0 });
   // the cloth spilling out under the lid and the arched handle: cards standing through the lid
   const clothPts = (() => { const p = [[-7.6, 0], [7.6, 0]]; for (let i = 0; i <= 16; i++) { const t = i / 16, xx = 7.6 - t * 15.2; p.push([xx, 8.1 + Math.sin(t * Math.PI * 5) * 0.35 + Math.sin(t * 13) * 0.12]); } return p; })();
@@ -262,13 +298,13 @@ const breadSide = (P) => {
 export function sandwich(H, x, z, parentY = 0) {
   const s = 8.4, h = 3.05;
   const tri = [[-s / 2, 0], [s / 2, 0], [0, -s * 0.8]];
-  const node = prismFold(tri, { h, roof: 'flat', center: true, paper: H.paper, seed: 811, paints: { wall: breadSide, roof: (P) => { P.gradient(sh(C.bread, 0.08), sh(C.bread, -0.12), 0.5); P.felt(0.5); P.marks('dot', { color: sh(C.bread, -0.35), alpha: 0.35, size: 0.035, density: 0.6 }); P.innerShade(C.crust, { alpha: 0.7, blurPx: 14 }); } }, print: H.cardOpts(x, z) });
+  const node = picnicPrism(tri, { h, roof: 'flat', paper: H.paper, seed: 811, paints: { wall: breadSide, roof: (P) => { P.gradient(sh(C.bread, 0.08), sh(C.bread, -0.12), 0.5); P.felt(0.5); P.marks('dot', { color: sh(C.bread, -0.35), alpha: 0.35, size: 0.035, density: 0.6 }); P.innerShade(C.crust, { alpha: 0.7, blurPx: 14 }); } }, print: H.cardOpts(x, z) });
   node.position.y = parentY;
   H.popup(null, null, { node, x, z, height: h, yaw: 0.5 });
 }
 export function cheese(H, x, z) {
   const s = 4.4, h = 2.4;
-  const node = prismFold([[-s / 2, 0], [s / 2, 0], [0.4, -s]], { h, roof: 'flat', center: true, paper: H.paper, seed: 821, paints: {
+  const node = picnicPrism([[-s / 2, 0], [s / 2, 0], [0.4, -s]], { h, roof: 'flat', paper: H.paper, seed: 821, paints: {
     wall: (P) => { const r = P2.rng(5); P.gradient(sh(C.cheese, 0.08), sh(C.cheese, -0.12), 0.5); P.felt(0.4); P.layer((g) => { for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(P.box.x0 + r() * P.box.w, P.box.y0 + 0.4 + r() * (P.box.h - 0.8), 0.25 + r() * 0.2, 0.2 + r() * 0.15, 0, 0, 7); g.fill(); } }, sh(C.cheese, -0.28), { lip: 0.4, shadow: 0.5 }); },
     roof: (P) => { P.gradient(sh(C.cheese, 0.14), sh(C.cheese, -0.04), 0.5); P.felt(0.4); } }, print: H.cardOpts(x, z) });
   H.popup(null, null, { node, x, z, height: h, yaw: -0.4 });
@@ -292,7 +328,7 @@ export function appleDome(H, x, z, seed = 1) {
     P.marks('dot', { color: '#f3d48a', alpha: 0.35, size: 0.03, density: 0.35 });
     P.innerShade(sh(c, -0.6), { alpha: 0.3, blurPx: 8 });
   }) });
-  const stem = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#6b4024'); D.rect(g, -0.1, 0, 0.2, 1.1, 0.08); g.fillStyle = ink(C.lettuce); D.ell(g, 0.55, 0.85, 0.6, 0.24, 0.5); }, { w: 2.6, h: 1.4, name: 'stem' });
+  const stem = P2.drawnPiece((g, ink) => { g.fillStyle = ink('#6b4024'); D.rect(g, -0.1, 0, 0.2, 4.05, 0.08); g.fillStyle = ink(C.lettuce); D.ell(g, 0.55, 3.73, 0.6, 0.24, 0.5); }, { w: 2.6, h: 4.3, name: 'stem' });
   H.popup(stem[0], stem[1], { x, z: z - 0.2, yaw: 0.2 });
   void seed; return hs;
 }
@@ -306,6 +342,6 @@ export function cupTube(H, x, z, { r = 2.3, h = 6.2, seed = 831 } = {}) {
     P.layer((g) => { g.fillRect(box.x0 - 1, 1.1, box.w + 2, 0.32); g.fillRect(box.x0 - 1, 1.75, box.w + 2, 0.28); }, sh(C.cup, -0.2), { lip: 0.5, shadow: 0.5 });
     P.innerShade(sh(C.cup, -0.6), { alpha: 0.2, blurPx: 6 });
   };
-  const node = prismFold(P2.shape.ngon(12, r), { h, roof: 'none', center: true, paper: H.paper, seed, paints: { wall }, print: H.cardOpts(x, z) });
+  const node = picnicPrism(P2.shape.ngon(12, r), { h, roof: 'none', paper: H.paper, seed, paints: { wall }, print: H.cardOpts(x, z) });
   H.popup(null, null, { node, x, z, height: h, yaw: 0 });
 }

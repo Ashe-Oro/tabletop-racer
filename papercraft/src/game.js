@@ -1,6 +1,6 @@
 // Race logic: arcade car physics with drift, wall and car collisions, the AI's racing line, checkpoints, laps,
 // positions and the race states (intro -> countdown -> race -> finished). Pure simulation on the harness's fixed clock.
-import { TRACK_HALF, WALL } from './track.js';
+import { CLOTH, START_DISTANCE, TRACK_HALF, WALL } from './track.js';
 import { createItems, resetLoadout, wantsItem } from './items.js';
 import { driveControls } from './drive.js';
 
@@ -9,21 +9,21 @@ export const T_COUNT = 2.4;        // the countdown's "3" pops up at this time (
 export const T_GO = T_COUNT + 3;   // GO
 
 const BOOST_MULTIPLIER = 1.48;
-const P = {   // the handling (units / s): ~8 car lengths a second flat out
-  vmax: 31, accel: 24, brake: 46, reverse: 10, drag: 0.32, roll: 2.4,
-  turn: 2.55, gripRoad: 7.5, gripDrift: 1.55, gripSlide: 3.2, radius: 1.35,
+const P = {
+  vmax: 46, accel: 36, brake: 46, reverse: 10, reverseAccel: 16.8, drag: 0.32, roll: 2.4,
+  turn: 3.6, handTurn: 4.8, gripRoad: 16, gripDrift: 1.8, radius: 1.35,
 };
 
 export function createGame(track, { onBump = () => {}, onLap = () => {}, itemsEnabled = true, random, onEffect, mobile } = {}) {
   const N = track.N, ds = track.ds;
-  const iStart = Math.round(24 / ds);                 // the start line, 24 units along from the first control point
+  const iStart = Math.round(START_DISTANCE / ds);
   const cps = [0.25, 0.5, 0.75].map((f) => Math.round(f * N));
   const rel = (i) => ((i - iStart) % N + N) % N;
   // the racing line: toward the inside of each bend (n is the driver's RIGHT; a left bend has curv > 0)
   const line = new Float32Array(N);
   {
-    const raw = new Float32Array(N), W = Math.round(9 / ds);
-    for (let i = 0; i < N; i++) raw[i] = Math.max(-3.4, Math.min(3.4, -track.curv[i] * 55));
+    const raw = new Float32Array(N), W = Math.round(14 / ds);
+    for (let i = 0; i < N; i++) raw[i] = Math.max(-3.4, Math.min(3.4, -track.curv[i] * 110));
     for (let i = 0; i < N; i++) { let s = 0; for (let k = -W; k <= W; k++) s += raw[track.wrap(i + k)]; line[i] = s / (2 * W + 1); }
   }
   const items = itemsEnabled ? createItems(track, random, onEffect) : null;
@@ -58,14 +58,16 @@ export function createGame(track, { onBump = () => {}, onLap = () => {}, itemsEn
     }
     // AI (and the player's autopilot): aim at a point ahead on the racing line, ease off for the bend coming
     const sp = Math.hypot(c.vx, c.vz), ai = c === state.player ? (c.pilot ||= { skill: 1, lane: 0, seed: 0.5, wob: 0 }) : c.ai;
-    const look = Math.round((6.5 + sp * 0.42) / ds), ti = track.wrap(c.idx + look);
+    const look = Math.round((7 + sp * 0.36) / ds), ti = track.wrap(c.idx + look);
     if (!force) ai.wob = (ai.wob || 0) + dt * 0.35;
     const lane = ai.lane + Math.sin(ai.wob + ai.seed) * 0.9;
     const tl = Math.max(-TRACK_HALF + 1.6, Math.min(TRACK_HALF - 1.6, line[ti] + lane));
     const tx = track.x[ti] + track.nx(ti) * tl, tz = track.z[ti] + track.nz(ti) * tl;
     const want = Math.atan2(tx - c.x, tz - c.z), d = Math.atan2(Math.sin(want - c.h), Math.cos(want - c.h));
-    let kmax = 0; for (let k = 4; k < Math.round(34 / ds); k += 3) kmax = Math.max(kmax, Math.abs(track.curv[track.wrap(c.idx + k)]));
-    const vt = P.vmax * (c.boost > 0 ? BOOST_MULTIPLIER : 1) * ai.skill * Math.max(0.42, 1 - kmax * 4.2);
+    const brakingLook = Math.round((18 + 0.6 * sp) / ds);
+    let kmax = 0;
+    for (let k = 4; k < brakingLook; k += 3) kmax = Math.max(kmax, Math.abs(track.curv[track.wrap(c.idx + k)]));
+    const vt = P.vmax * (c.boost > 0 ? BOOST_MULTIPLIER : 1) * ai.skill * Math.max(0.46, 1 - kmax * 5.2);
     // avoid the car just ahead (a little)
     let steerAdj = 0;
     for (const o of cars) { if (o === c) continue; const dx = o.x - c.x, dz = o.z - c.z, fwd = dx * Math.sin(c.h) + dz * Math.cos(c.h), side = dx * Math.cos(c.h) - dz * Math.sin(c.h); if (fwd > 0 && fwd < 7 && Math.abs(side) < 2.2) steerAdj += (side > 0 ? -0.35 : 0.35); }
@@ -89,21 +91,22 @@ export function createGame(track, { onBump = () => {}, onLap = () => {}, itemsEn
     const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = Math.cos(c.h), rz = -Math.sin(c.h);   // forward, LEFT
     let vf = c.vx * fx + c.vz * fz, vl = c.vx * rx + c.vz * rz;
     const cloth = c.onCloth ? 0.93 : 1;
+    const speedRatio = Math.min(1, Math.abs(vf) / P.vmax);
     // engine, brakes, drag
     if (inp.throttle) vf += P.accel * dt * (vf < 0 ? 2 : 1);
-    if (inp.brake) vf -= (vf > 0.5 ? P.brake : P.accel * 0.7) * dt;
+    if (inp.brake) vf -= (vf > 0.5 ? P.brake : P.reverseAccel) * dt;
     if (inp.coast) vf = Math.sign(vf) * Math.max(0, Math.abs(vf) * (1 - P.drag * dt) - 11 * dt);
     else vf -= (P.drag * vf + (inp.throttle ? 0 : P.roll * Math.sign(vf))) * dt;
     if (!inp.throttle && !inp.brake && Math.abs(vf) < 0.3) vf = 0;
     vf = Math.max(-P.reverse, Math.min(P.vmax * (c.boost > 0 ? BOOST_MULTIPLIER : 1) * cloth * (c === state.player ? 1 : (c.ai ? c.ai.skill : 1)), vf));
     // steering: rate grows with speed, softens at the top; handbrake swings the tail
-    c.steer += (inp.steer - c.steer) * (1 - Math.exp(-dt * 10));
-    const sp = Math.abs(vf), turnK = Math.min(1, sp / 7) * (1 - 0.3 * Math.min(1, sp / P.vmax));
-    const yaw = c.steer * P.turn * turnK * Math.sign(vf || 1) * (inp.hand ? 1.4 : 1);
+    c.steer = inp.steer;
+    const turnK = Math.min(1, Math.abs(vf) / 7) * (1 - 0.31 * speedRatio);
+    const yaw = c.steer * (inp.hand ? P.handTurn : P.turn) * turnK * Math.sign(vf);
     c.h += yaw * dt; c.yawRate = yaw;
-    // grip: lateral slip decays; a handbrake or a hard turn at speed lets it slide (the drift)
-    const hardTurn = Math.abs(c.steer) > 0.7 && sp > 0.72 * P.vmax;
-    const grip = (inp.hand ? P.gripDrift : hardTurn ? P.gripSlide : P.gripRoad) * cloth;
+    // Match Stripe's progressive road grip; the handbrake still releases the tail.
+    const cornering = Math.abs(c.steer) * speedRatio;
+    const grip = (inp.hand ? P.gripDrift : P.gripRoad - 3 * cornering) * cloth;
     // the heading turned, so the old velocity now has a lateral part: re-project in the new frame
     const nfx = Math.sin(c.h), nfz = Math.cos(c.h), nrx = Math.cos(c.h), nrz = -Math.sin(c.h);
     const vx0 = fx * vf + rx * vl, vz0 = fz * vf + rz * vl;
@@ -173,7 +176,7 @@ export function createGame(track, { onBump = () => {}, onLap = () => {}, itemsEn
       let inp = racing ? inputFor(c, dt) : { throttle: 0, brake: 0, steer: 0, hand: false };
       if (c.finished && c === state.player && !state.autopilot) inp = { ...inputFor(c, dt), throttle: 0, brake: 0.3 };   // coast after the flag
       else if (c.finished) inp = { ...inp, throttle: inp.throttle * 0.6 };
-      c.onCloth = c.x > 12 && c.x < 40;
+      c.onCloth = c.x > CLOTH.x0 && c.x < CLOTH.x1;
       if (c.spin > 0) inp = { throttle: 0, brake: 0, steer: 0, hand: false };
       physics(c, inp, dt);
     }

@@ -18,10 +18,10 @@
  * FORMAT   16:9 browser game; review stills 1600x900, gameplay video 1280x720 @30.
  * GROUND   plank table: long boards with grain, knots, dark gaps; a gingham strip with stitched hems; a torn grey road
  *          with rumble strips, a dashed centre line, a checker start line, cup-ring stains, crumbs, a fallen leaf.
- * LAYOUT   a closed circuit (21 control points, ~330 units) with the start straight on the left running up-screen;
- *          landmarks: basket (left infield), plate + sandwich (centre), watermelon (right pocket); groups of 4-8
- *          different pieces in every pocket and round the outside; kerb tabs lining both edges.
- * MOTION   every prop rises on its hinge in flat-stack order at load / restart; kerb tabs ripple up; flat stacks
+ * LAYOUT   a closed circuit (21 control points, ~680 units) with the start straight on the left running up-screen;
+ *          a wicker basket, orchard, cottages, windmills and sandwich plates in 16 groups along both banks.
+ *          Alternating printed kerb tabs follow the edges of the road.
+ * MOTION   the gantry opens at the grid; the first drive past each picnic cluster unfolds its cutouts; flat stacks
  *          telescope; countdown flash cards flap up one by one; cars carry body roll, wheel spin and steer.
  * LIFE     ants marching a loop, butterflies at the fruit, a few leaves drifting down, dappled cloud shadows; paper
  *          confetti on hard knocks; pencil skid marks.
@@ -37,11 +37,12 @@ import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, hinge } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { createHarness } from './harness.js';
-import { buildTrack, TRACK_HALF, WALL } from './track.js';
+import { buildTrack, TRACK_HALF, WALL, START_DISTANCE, CLOTH } from './track.js';
 import { buildCar, DESIGNS, ORDER } from './cars.js';
 import { createGame, T_COUNT, T_GO, LAPS } from './game.js';
 import { createHUD } from './hud.js';
-import { clearOfRoad, sceneryLayout } from './scenery.js';
+import { createScenery } from './picnic.js';
+import { countdownPositions } from './scenery.js';
 import { createMobile } from './mobile.js';
 import { itemArt } from './item-art.js';
 import { ITEMS } from './items.js';
@@ -55,36 +56,29 @@ const itemsEnabled = params.get('items') !== '0';
 { const gc = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, opts) { return type === '2d' && this.width * this.height > 2e6 ? gc.call(this, type, { willReadFrequently: true, ...(opts || {}) }) : gc.call(this, type, opts); }; }
 const track = buildTrack(0.5);
-const START = (() => { const p = track.at(24); return p; })();
+const START = track.at(START_DISTANCE);
 
 const H = createHarness({
   ground: C.wood, stock: '#f7efe0',
-  bounds: { x0: -120, x1: 120, z0: -120, z1: 78 },
+  bounds: { x0: -240, x1: 240, z0: -240, z1: 156 },
   view: { pitch: 50, dist: 64, fov: 26, target: [START.x + 6, 1, START.z - 8] },
-  roam: true, autoOpen: true, crossTurn: 26,
-  light: { leak: '#9a5a2c', shadowExtent: 64, distance: 110, fillIntensity: 0.68, skyIntensity: 0.36 },
+  roam: true, autoOpen: false, crossTurn: 26,
+  light: { leak: '#9a5a2c', shadowExtent: 64, distance: 215, fillIntensity: 0.68, skyIntensity: 0.36 },
   lens: { maxBlur: 0, vignette: 0, chroma: 0, haze: '#d9c6a4', hazeStart: 60, hazeEnd: 170, hazeAmount: 0.25, aoTint: '#5a3214', greenDesat: 0.15, shadowTint: '#3a200c', exposure: 0.8, contrast: 1.24, saturation: 0.92, tint: [1.015, 0.99, 0.985] },
 });
 const { THREE: T3 } = H;
-const rnd = P2.rng(77);
-const R = (a, b) => a + rnd() * (b - a);
-// The chase camera always looks along -z (yaw 0), so pieces face +z: a card within +-14 deg, a cross's main plane
-// ~24 deg off either side (both planes open, neither edge-on), wherever on the table they stand.
-const yr = P2.rng(4242);
-const faceYaw = (kind) => (kind ? (yr() < 0.5 ? -1 : 1) * (0.42 + (yr() - 0.5) * 0.25) : (yr() - 0.5) * 0.48);
-
 // ---- the printed ground -------------------------------------------------------------------------------------------
-const CLOTH = { x0: 12, x1: 40 };
 const clothEdge = (z, side) => (side < 0 ? CLOTH.x0 : CLOTH.x1) + Math.sin(z * 0.09 + side) * 0.5 + Math.sin(z * 0.23) * 0.2;
 H.printGround(({ g, ppu, X, Z, W, H: HH, rnd: r }) => {
   const B = H.bounds;
+  const range = (lo, hi) => lo + r() * (hi - lo);
   // planks: long boards along x, each with its own tone, grain flowing round knots, dark gaps and a pale bevel
   const PW = 8.6;
   for (let z = Math.floor(B.z0 / PW) * PW, row = 0; z < B.z1; z += PW, row++) {
     const tone = P2.mix(C.wood, row % 3 === 0 ? C.woodPale : C.woodDark, 0.12 + r() * 0.16);
     g.fillStyle = tone; g.fillRect(0, Z(z), W, PW * ppu);
     // joints
-    const joints = []; for (let x = B.x0 + R(10, 60); x < B.x1; x += R(55, 90)) joints.push(x);
+    const joints = []; for (let x = B.x0 + range(10, 60); x < B.x1; x += range(55, 90)) joints.push(x);
     const knots = []; for (let k = 0; k < 4; k++) knots.push([B.x0 + r() * (B.x1 - B.x0), z + 1.5 + r() * (PW - 3), 0.5 + r() * 0.6]);
     for (const [kx, kz, kr] of knots) {
       for (let q = 4; q >= 1; q--) { g.fillStyle = P2.rgba(C.woodDark, 0.12 + q * 0.03); g.beginPath(); g.ellipse(X(kx), Z(kz), kr * q * 0.55 * ppu * 2.2, kr * q * 0.55 * ppu, 0, 0, 7); g.fill(); }
@@ -109,7 +103,7 @@ H.printGround(({ g, ppu, X, Z, W, H: HH, rnd: r }) => {
     g.fillStyle = P2.rgba(C.woodPale, 0.55); g.fillRect(0, Z(z + PW), W, 0.14 * ppu);
   }
   // cup-ring stains and crumbs (sparse, clustered)
-  for (const [x, z, rr] of [[-20, 20, 2.6], [30, -6, 2.4], [-66, 30, 2.6], [-8, -48, 2.5], [52, 34, 2.4], [-46, -46, 2.6]]) {
+  for (const [x, z, rr] of [[-40, 40, 2.6], [60, -12, 2.4], [-132, 60, 2.6], [-16, -96, 2.5], [104, 68, 2.4], [-92, -92, 2.6]]) {
     g.strokeStyle = P2.rgba('#8a4a2a', 0.18); g.lineWidth = 0.28 * ppu; g.beginPath(); g.arc(X(x), Z(z), rr * ppu, 0.3, 5.9); g.stroke();
     g.strokeStyle = P2.rgba('#8a4a2a', 0.1); g.lineWidth = 0.12 * ppu; g.beginPath(); g.arc(X(x + 0.3), Z(z + 0.2), (rr - 0.25) * ppu, 1.5, 7.2); g.stroke();
   }
@@ -143,15 +137,15 @@ H.printGround(({ g, ppu, X, Z, W, H: HH, rnd: r }) => {
   ringPath(outer, inner); g.fillStyle = C.road; g.fill('evenodd');
   g.save(); ringPath(outer, inner); g.clip('evenodd');
   // mottle + grit + worn lanes
-  for (let k = 0; k < 900; k++) { const i = Math.floor(r() * track.N), l = (r() - 0.5) * 2 * TRACK_HALF, x = track.x[i] + track.nx(i) * l, z = track.z[i] + track.nz(i) * l; g.fillStyle = P2.rgba(r() < 0.5 ? C.roadDark : '#a8a296', 0.12); g.beginPath(); g.arc(X(x), Z(z), (0.6 + r() * 1.8) * ppu, 0, 7); g.fill(); }
-  for (let k = 0; k < 5200; k++) { const i = Math.floor(r() * track.N), l = (r() - 0.5) * 2 * TRACK_HALF, x = track.x[i] + track.nx(i) * l, z = track.z[i] + track.nz(i) * l; g.fillStyle = r() < 0.6 ? P2.rgba('#5f5a52', 0.5) : P2.rgba('#d8d0c0', 0.55); g.beginPath(); g.arc(X(x), Z(z), (0.05 + r() * 0.06) * ppu, 0, 7); g.fill(); }
+  for (let k = 0; k < 1800; k++) { const i = Math.floor(r() * track.N), l = (r() - 0.5) * 2 * TRACK_HALF, x = track.x[i] + track.nx(i) * l, z = track.z[i] + track.nz(i) * l; g.fillStyle = P2.rgba(r() < 0.5 ? C.roadDark : '#a8a296', 0.12); g.beginPath(); g.arc(X(x), Z(z), (0.6 + r() * 1.8) * ppu, 0, 7); g.fill(); }
+  for (let k = 0; k < 10400; k++) { const i = Math.floor(r() * track.N), l = (r() - 0.5) * 2 * TRACK_HALF, x = track.x[i] + track.nx(i) * l, z = track.z[i] + track.nz(i) * l; g.fillStyle = r() < 0.6 ? P2.rgba('#5f5a52', 0.5) : P2.rgba('#d8d0c0', 0.55); g.beginPath(); g.arc(X(x), Z(z), (0.05 + r() * 0.06) * ppu, 0, 7); g.fill(); }
   for (const lane of [-2.4, 2.4]) { g.strokeStyle = P2.rgba(C.roadDark, 0.18); g.lineWidth = 1.6 * ppu; g.beginPath(); for (let i = 0; i <= track.N; i += 3) { const ii = i % track.N, x = track.x[ii] + track.nx(ii) * lane, z = track.z[ii] + track.nz(ii) * lane; i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)); } g.stroke(); }
   g.restore();
   g.strokeStyle = 'rgba(248,240,222,0.75)'; g.lineWidth = 0.16 * ppu; ringPath(outer, inner); g.stroke();
   // rumble strips where the road bends: red and cream blocks along both edges
-  const iS = Math.round(24 / track.ds);
+  const iS = Math.round(START_DISTANCE / track.ds);
   for (let i = 0; i < track.N; i += 3) {
-    if (Math.abs(track.curv[i]) < 0.028) continue;
+    if (Math.abs(track.curv[i]) < 0.014) continue;
     const blk = Math.floor(i / 3) % 2;
     for (const side of [-1, 1]) {
       const a = TRACK_HALF - 0.95, b = TRACK_HALF - 0.05, i2 = (i + 3) % track.N;
@@ -164,12 +158,10 @@ H.printGround(({ g, ppu, X, Z, W, H: HH, rnd: r }) => {
   for (let i = 0; i < track.N; i += 10) { if (Math.abs(((i - iS) % track.N + track.N) % track.N) < 12) continue; const i2 = (i + 5) % track.N; g.beginPath(); g.moveTo(X(track.x[i]), Z(track.z[i])); g.lineTo(X(track.x[i2]), Z(track.z[i2])); g.stroke(); }
   // the checker start line and the grid boxes
   for (let row = 0; row < 2; row++) for (let k = 0; k < 12; k++) {
-    if ((k + row) % 2) continue;
     const w0 = -TRACK_HALF + k * (2 * TRACK_HALF / 12), w1 = w0 + 2 * TRACK_HALF / 12, s0 = iS + row * 2, s1 = s0 + 2;
     const q = [[s0, w0], [s0, w1], [s1, w1], [s1, w0]].map(([ii, w]) => [track.x[ii % track.N] + track.nx(ii % track.N) * w, track.z[ii % track.N] + track.nz(ii % track.N) * w]);
-    path(q); g.fillStyle = '#2f2622'; g.fill();
+    path(q); g.fillStyle = (k + row) % 2 ? C.cream : '#2f2622'; g.fill();
   }
-  { const q = [[iS, -TRACK_HALF], [iS, TRACK_HALF], [iS + 4, TRACK_HALF], [iS + 4, -TRACK_HALF]].map(([ii, w]) => [track.x[ii] + track.nx(ii) * w, track.z[ii] + track.nz(ii) * w]); g.save(); path(q); g.globalCompositeOperation = 'destination-over'; g.fillStyle = C.cream; g.fill(); g.restore(); }
   g.strokeStyle = P2.rgba(C.roadLine, 0.85); g.lineWidth = 0.22 * ppu;
   for (let slot = 0; slot < 4; slot++) {
     const s = iS - Math.round((7 + slot * 5) / track.ds) - 5, side = slot % 2 ? 2.4 : -2.4;
@@ -177,11 +169,11 @@ H.printGround(({ g, ppu, X, Z, W, H: HH, rnd: r }) => {
     g.beginPath(); g.moveTo(...pt(0, -1.3)); g.lineTo(...pt(10, -1.3)); g.lineTo(...pt(10, 1.3)); g.lineTo(...pt(0, 1.3)); g.stroke();
   }
   // a fallen leaf or two and crumbs on the wood
-  for (const [x, z, a, col] of [[-70, -30, 0.6, '#8aa53f'], [64, -40, 2.2, '#d9a23a'], [-14, 46, 1.2, '#9db04a'], [46, 46, 4.0, '#c98a32'], [-64, 44, 3.1, '#8aa53f']]) {
+  for (const [x, z, a, col] of [[-140, -60, 0.6, '#8aa53f'], [128, -80, 2.2, '#d9a23a'], [-28, 92, 1.2, '#9db04a'], [92, 92, 4.0, '#c98a32'], [-128, 88, 3.1, '#8aa53f']]) {
     g.save(); g.translate(X(x), Z(z)); g.rotate(a); g.fillStyle = col; P2.fillLeaf(g, 0, 0, 3.2 * ppu, 0, 0.36); g.strokeStyle = P2.rgba('#4a3a18', 0.5); g.lineWidth = 0.1 * ppu; g.beginPath(); g.moveTo(-1.6 * ppu, 0); g.lineTo(1.6 * ppu, 0); g.stroke(); g.restore();
   }
-  for (let k = 0; k < 140; k++) { const x = B.x0 + r() * (B.x1 - B.x0), z = B.z0 + r() * (B.z1 - B.z0); if (track.distTo(x, z) < TRACK_HALF + 1) continue; const cl = r() < 0.5; g.fillStyle = cl ? P2.rgba('#e6c48a', 0.9) : P2.rgba('#b7834a', 0.8); g.beginPath(); g.ellipse(X(x), Z(z), (0.12 + r() * 0.2) * ppu, (0.1 + r() * 0.12) * ppu, r() * 3, 0, 7); g.fill(); }
-});
+  for (let k = 0; k < 560; k++) { const x = B.x0 + r() * (B.x1 - B.x0), z = B.z0 + r() * (B.z1 - B.z0); if (track.distTo(x, z) < TRACK_HALF + 1) continue; const cl = r() < 0.5; g.fillStyle = cl ? P2.rgba('#e6c48a', 0.9) : P2.rgba('#b7834a', 0.8); g.beginPath(); g.ellipse(X(x), Z(z), (0.12 + r() * 0.2) * ppu, (0.1 + r() * 0.12) * ppu, r() * 3, 0, 7); g.fill(); }
+}, { detailArea: { x0: -150, x1: 150, z0: -104, z1: 92 } });
 
 const mobile = createMobile(params, itemsEnabled, () => game.state.keys.clear(), restartRace);
 const game = createGame(track, {
@@ -191,62 +183,32 @@ const game = createGame(track, {
   }),
   onBump: (c, s, x, z) => { burst.spawn([x, 0.8, z], { count: Math.min(14, 4 + Math.round(s)), speed: [0.6, 1.4], scale: 0.9 }); H.recordFlap({ size: Math.min(0.7, 0.15 + s * 0.03), up: false, pan: 0, distance: Math.hypot(x - game.state.player.x, z - game.state.player.z) * 0.3 }); },
 });
-const scenery = sceneryLayout(track);
-const stands = { ketchup: PR.ketchup, mustard: PR.mustard, melon: PR.melonSlice, grapes: PR.grapes,
-  greenGrapes: seed => PR.grapes(seed, C.grapeGreen), salt: seed => PR.shaker(seed, true),
-  pepper: seed => PR.shaker(seed, false), strawberry: PR.strawberry };
-const flats = { lemon: PR.lemonSlice, cookie: PR.cookie, napkins: PR.napkins, plate: PR.plate,
-  cap: (h, seed) => PR.bottleCap(h, '#3d6fb0', seed) };
-const bottlePrints = {};
-for (const [i, { kind, x, z, scale }] of scenery.entries()) {
-  const seed = i + 51;
-  if (stands[kind]) {
-    const [pts, paint] = stands[kind](seed), cross = kind === 'melon' ? 'half' : true;
-    let materials;
-    if (kind === 'ketchup' || kind === 'mustard') materials = bottlePrints[kind] ??= H.printed(pts, paint, { cross });
-    H.popup(pts, paint, { x, z, cross, scale, materials, yaw: faceYaw(cross) });
-  } else if (flats[kind]) {
-    H.popup(null, null, { node: flats[kind](H, seed), x, z, yaw: faceYaw(false), self: true, height: 1.2 });
-    if (kind === 'plate') PR.sandwich(H, x - 0.5, z + 0.6, 0.3);
-  } else if (kind === 'cup') PR.cupTube(H, x, z, { r: 2.3 * scale, h: 6.2 * scale, seed });
-  else if (kind === 'apple') PR.appleDome(H, x, z, seed);
-  else PR[kind](H, x, z);
-}
-
-// ---- verge fillers: clusters of small picnic bits along the outside of the kerbs ---------
-{
-  const kinds = Object.keys(PR.FILLERS), mats = {};
-  for (const k of kinds) for (let v = 0; v < 2; v++) { const [pts, paint] = PR.FILLERS[k](); mats[k + v] = [pts, H.printed(pts, paint)]; }
-  const fr = P2.rng(505);
-  for (let s = 6; s < track.L; s += 7.5 + fr() * 6) {
-    const side = fr() < 0.5 ? -1 : 1, p = track.at(s);
-    const n = 2 + Math.floor(fr() * 3), set = kinds.slice().sort(() => fr() - 0.5).slice(0, n);
-    set.forEach((k, j) => {
-      const along = (j - (n - 1) / 2) * 1.5 + (fr() - 0.5), out = WALL + 1.3 + fr() * 2.2;
-      const x = p.x + p.nx * side * out + p.tx * along, z = p.z + p.nz * side * out + p.tz * along;
-      if (!clearOfRoad(track, x, z, 2.8) || scenery.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 1)) return;
-      const [pts, m] = mats[k + Math.floor(fr() * 2)];
-      H.popup(pts, null, { materials: m, x, z, scale: 0.8 + fr() * 0.45, yaw: faceYaw(false) });
-    });
-  }
-}
+const scenery = createScenery(H, track);
 
 // ---- kerb tabs: a fence of small printed tabs lining both edges, alternating red and cream ---------------------------
 {
   const tab = [[-1.0, 0], [1.0, 0], [1.0, 0.75], [0.8, 1.05], [-0.8, 1.05], [-1.0, 0.75]];
   const tabPrint = (base, mark) => (P) => { P.gradient(P2.shade(base, 0.08), P2.shade(base, -0.1), 0.5); P.felt(0.4); P.layer((g) => { g.beginPath(); g.arc(0, 0.55, 0.26, 0, 7); g.fill(); }, mark, { lip: 0.5, shadow: 0.6 }); };
   const mats = [H.printed(tab, tabPrint('#c8463a', C.cream), { cross: true }), H.printed(tab, tabPrint('#f0e4c9', '#c8463a'), { cross: true })];
-  const pitch = 2.25;
+  // Every tab has the same cut and lean. Stamp each ink colour in a single instanced mesh.
+  const tabsPerSide = Math.ceil(track.L / 2.25);
+  const groups = mats.map((materials, ink) => {
+    const count = 2 * Math.floor((tabsPerSide + 1 - ink) / 2);
+    const batch = new T3.InstancedMesh(makeCard(tab, { materials }).geometry, materials, count);
+    batch.castShadow = batch.receiveShadow = true;
+    H.scene.add(batch);
+    return batch;
+  });
+  const stamp = new T3.Object3D(), counts = [0, 0];
+  stamp.rotation.order = 'YXZ';
+  stamp.rotation.x = -0.52;
   for (const side of [-1, 1]) {
-    let k = 0;
-    for (let s = 0; s < track.L; s += pitch, k++) {
-      const p = track.at(s), x = p.x + p.nx * side * (WALL + 0.15), z = p.z + p.nz * side * (WALL + 0.15);
-      // skip where a road-side neighbour on the tight inside would overlap
-      const fx = -p.nx * side, fz = -p.nz * side;
-      // each tab leans OUT from the road (~30 deg), so its printed face shows from above even where the road runs
-      // along the view (a plumb tab there would be edge-on)
-      const node = new T3.Group(), m = makeCard(tab, { materials: mats[k % 2] }); m.rotation.x = -0.52; node.add(m);
-      H.popup(null, null, { node, x, z, yaw: Math.atan2(fx, fz), height: 1.05 });
+    for (let k = 0; k < tabsPerSide; k++) {
+      const p = track.at(k * track.L / tabsPerSide);
+      stamp.position.set(p.x + p.nx * side * (WALL + 0.15), 0.035, p.z + p.nz * side * (WALL + 0.15));
+      stamp.rotation.y = Math.atan2(-p.nx * side, -p.nz * side);
+      stamp.updateMatrix();
+      groups[k % 2].setMatrixAt(counts[k % 2]++, stamp.matrix);
     }
   }
 }
@@ -262,18 +224,18 @@ for (const [i, { kind, x, z, scale }] of scenery.entries()) {
     P.layer((g) => { const n = 26, w = (2 * (span + legW) - 0.4) / n; for (let k = 0; k < n; k++) for (let r = 0; r < 2; r++) if ((k + r) % 2 === 0) g.fillRect(-span - legW + 0.2 + k * w, bot + 0.2 + r * 0.35, w, 0.35); }, '#2f2622', { lip: 0.2, shadow: 0.4 });
     P.layer((g) => { g.save(); g.translate(0, bot + 1.65); g.scale(1, -1); g.font = 'bold 1.25px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TABLETOP  GRAND  PRIX', 0, 0); g.restore(); }, '#c0392b', { lip: 0.5, shadow: 0.7 });
   };
-  const p = track.at(24);
-  H.popup(pts, paint, { x: p.x, z: p.z, yaw: Math.atan2(-p.tx, -p.tz) });
+  const gate = H.popup(pts, paint, { x: START.x, z: START.z, yaw: Math.atan2(-START.tx, -START.tz) });
+  H.cue(0.05, () => H.fold(gate));
 }
 
 // ---- countdown flash cards: their own hinges, raised by the race clock ---------------------------------------------
 const countCards = [];
 {
-  const p = track.at(24 - 8), base = [p.x + p.nx * (WALL + 3.6), p.z + p.nz * (WALL + 3.6)];
+  const positions = countdownPositions(track);
   [['3', '#c8463a'], ['2', '#d99a1e'], ['1', '#2e5fae'], ['GO', '#4f8a3c']].forEach(([t, col], i) => {
     const [pts, paint] = PR.flashCard(t, col);
     const card = makeCard(pts, { paint, paper: H.paper, thickness: 0.08, edgeWidth: 0.08, pxPerUnit: 40, seed: 900 + i });
-    const h = hinge(card, { at: new T3.Vector3(base[0] + i * 5.9 + 3, 0.05, base[1] - 3 - i * 0.6), yaw: 0.12 - i * 0.05, open: 0, size: 0.6, rest: 0.03 });
+    const h = hinge(card, { at: new T3.Vector3(positions[i].x, 0.05, positions[i].z), yaw: 0.12 - i * 0.05, open: 0, size: 0.6, rest: 0.03 });
     H.scene.add(h.group); countCards.push(h);
   });
 }
@@ -302,11 +264,13 @@ function skid(x, z, h) { _o.position.set(x, 0.04, z); _o.rotation.set(-Math.PI /
 // ---- life ----------------------------------------------------------------------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 7, wind: [0.9, 0.4], box: { w: 40, d: 34, h: 9 } });
 life.fallers({ count: 10, cut: 'leaf', colors: ['#8aa53f', '#a9b54d', '#d9a23a'], size: [0.38, 0.55], fall: [0.5, 0.8], land: 10 });
-life.flyers({ count: 5, colors: ['#f2e6cc', '#e8b84a', '#d97a4a'], size: 0.42, roam: 3.2, height: [0.9, 2.0], anchors: [[45, -17], [10, 14], [-21, 18]] });
+const picnic = scenery.snapshot();
+const fruit = picnic.filter(p => p.kind === 'melon').map(p => [p.x, p.z]);
+life.flyers({ count: 5, colors: ['#f2e6cc', '#e8b84a', '#d97a4a'], size: 0.42, roam: 3.2, height: [0.9, 2.0], anchors: fruit });
 life.cloudShadows({ count: 3, size: [16, 26], alpha: 0.1, speed: 0.4, color: '#2a1a10' });
 const burst = life.bursts({ capacity: 96, colors: ['#f2e6cc', '#c8463a', '#e3b12f', '#f7efe0'], size: [0.08, 0.14] });
 
-// ants: little flat cut-outs marching round a loop between the plate and the cookie
+// ants: little flat cut-outs marching round a loop between a sandwich plate
 const ants = [];
 {
   const antPts = [[0, 0.62], [0.16, 0.46], [0.12, 0.3], [0.2, 0.12], [0.12, -0.1], [0.2, -0.4], [0, -0.62], [-0.2, -0.4], [-0.12, -0.1], [-0.2, 0.12], [-0.12, 0.3], [-0.16, 0.46]];
@@ -314,7 +278,7 @@ const ants = [];
   const antDraw = P2.fromDrawing((g) => { g.translate(0, 0.72); P2.draw2.ell(g, 0, 0.4, 0.14, 0.15); P2.draw2.ell(g, 0, 0.1, 0.12, 0.16); P2.draw2.ell(g, 0, -0.32, 0.2, 0.28); g.lineWidth = 0.08; for (const [lx, ly] of legs) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, 0.1); g.lineTo(s * lx, ly); g.strokeStyle = '#000'; g.stroke(); } }, { w: 1.4, h: 1.5, name: 'ant' });
   void antPts;
   const ant = makeCard(antDraw, { paint: (P) => { P.fill('#3a2418'); P.felt(0.3); }, paper: H.paper, thickness: 0.05, edgeWidth: 0.03, pxPerUnit: 48, seed: 990, back: false, folds: [], contact: null });
-  const [ax, az] = [22, 10];
+  const { x: ax, z: az } = picnic.find(p => p.kind === 'plate');
   for (let i = 0; i < 18; i++) {
     const m = new T3.Mesh(ant.geometry, ant.material); m.castShadow = true; m.scale.setScalar(0.75);
     const holder = new T3.Group(); holder.add(m); m.rotation.x = -Math.PI / 2; m.position.y = 0.06;
@@ -331,26 +295,40 @@ function updateAnts(t) {
 }
 
 // ---- the camera: an opening overview of the whole table, then a chase lens on the player --------------------------
-const WIDE = { t: new T3.Vector3(0, 0, -4), dist: 168, pitch: 56 };
-const CHASE = { dist: 62, pitch: 50 }, FINISH = { dist: 96, pitch: 54 };
+const WIDE = { t: new T3.Vector3(-6, 0, 0), dist: 422, pitch: 56 };
+const CHASE = { dist: 66, pitch: 50 }, FINISH = { dist: 110, pitch: 54 };
+// Leave the gate to the left of the results sheet while the other cars finish.
+const finishTarget = new T3.Vector3(START.x + 21, 1, START.z + 2);
 const camT = new T3.Vector3(), camGoal = new T3.Vector3(), focus = new T3.Vector3();
 let camInit = false, lookAt = null, finK = 0;
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 H.setCameraController((time, dt, ctx) => {
   const p = game.state.player;
-  const lead = Math.min(1, Math.hypot(p.vx, p.vz) / 30);
+  const lead = Math.min(1, Math.hypot(p.vx, p.vz) / game.P.vmax);
   camGoal.set(p.x + p.vx * 0.36 + Math.sin(p.h) * 2 * lead, 1, p.z + p.vz * 0.36 + Math.cos(p.h) * 2 * lead);
   if (!camInit || dt === 0) { camT.copy(camGoal); camInit = true; } else camT.lerp(camGoal, 1 - Math.exp(-dt * 4.2));
   const k = lookAt ? 0 : 1 - sm(1.2, 4.6, time);   // the opening overview eases into the chase lens
   const e = k * k * (3 - 2 * k);
   finK += ((game.state.phase === 'finished' ? 1 : 0) - finK) * (1 - Math.exp(-dt * 1.2));   // after the flag the lens backs off
   const cd = CHASE.dist + (FINISH.dist - CHASE.dist) * finK, cp = CHASE.pitch + (FINISH.pitch - CHASE.pitch) * finK;
-  const dist = lookAt ? lookAt.dist : cd + (WIDE.dist - cd) * e, pitch = (cp + (WIDE.pitch - cp) * e) * Math.PI / 180;
-  ctx.target.copy(lookAt ? lookAt.t : camT).lerp(WIDE.t, lookAt ? 0 : e);
+  // frame.wide = 0.9 on the 16:10 desktop. Extra-wide phones still need room for the north and south verges.
+  const overviewDist = Math.max(386, WIDE.dist * 0.9 / ctx.frame.wide);
+  const dist = lookAt ? lookAt.dist : cd + (overviewDist - cd) * e, pitch = (cp + (WIDE.pitch - cp) * e) * Math.PI / 180;
+  if (lookAt) ctx.target.copy(lookAt.t);
+  else ctx.target.copy(camT).lerp(finishTarget, finK).lerp(WIDE.t, e);
   ctx.camera.position.set(ctx.target.x, ctx.target.y + Math.sin(pitch) * dist, ctx.target.z + Math.cos(pitch) * dist);
+  const far = Math.max(600, Math.ceil(dist + 200));
+  if (ctx.camera.far !== far) { ctx.camera.far = far; ctx.camera.updateProjectionMatrix(); }
   ctx.camera.lookAt(ctx.target);
   focus.set(p.x, 1.0, p.z).lerp(ctx.target, lookAt ? 1 : e);
   ctx.setFocus(focus.x, focus.y, focus.z);
+  const shadow = ctx.lights.key.shadow.camera;
+  const extent = 64 + Math.round(e * 80);
+  if (shadow.right !== extent) {
+    shadow.left = shadow.bottom = -extent;
+    shadow.right = shadow.top = extent;
+    shadow.updateProjectionMatrix();
+  }
   if (ctx.target.distanceTo(ctx.shadowAt) > 2) { ctx.shadowAt.copy(ctx.target); ctx.fitShadow(ctx.lights, ctx.shadowAt); }
 });
 
@@ -365,7 +343,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (GAME_KEYS.has(e.code)) { mobile?.input.useKeyboard(); game.state.keys.add(e.code); e.preventDefault(); }
-  if (e.code === 'KeyR') restartRace();
+  if ((e.code === 'KeyR' || e.code === 'KeyH') && !e.repeat) restartRace();
   if (e.code === 'KeyM') muted = !muted;
   const d = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code];
   if (d !== undefined) selectCar(ORDER[d]);
@@ -385,6 +363,7 @@ function selectCar(k) {
 // ---- the step: race, visuals, countdown -----------------------------------------------------------------------------
 let shown = [false, false, false, false], folded = false;
 H.onRestart(() => {
+  scenery.reset(); lookAt = null;
   mobile?.reset(); game.reset(); skidI = 0; skids.count = 0; camInit = false; finK = 0; shown = [false, false, false, false]; folded = false;
   for (const h of countCards) h.reset(0);
   life.reset(H.target);
@@ -393,6 +372,7 @@ const lastSkid = new Map();
 H.onStep((t, dt) => {
   if (mobile?.input.takeItem()) usePlayerItem();
   game.step(dt);
+  if (game.state.phase === 'race') scenery.update(game.state.player.x, game.state.player.z);
   mobile?.draw(game.state);
   drawItems?.(t);
   // countdown cards flap up one by one, then fold away
@@ -439,7 +419,7 @@ window.__game = {
   keys() { return [...game.state.keys]; },
   /** put the player at a fraction of the lap (0 = the start line), lat units right of the centre line, speed along */
   teleport(frac, lat = 0, speed = 0) {
-    const p = game.state.player, s = (24 + frac * track.L) % track.L, q = track.at(s);
+    const p = game.state.player, s = START_DISTANCE + frac * track.L, q = track.at(s);
     p.x = q.x + q.nx * lat; p.z = q.z + q.nz * lat; p.h = Math.atan2(q.tx, q.tz); p.vx = q.tx * speed; p.vz = q.tz * speed; p.idx = q.i;
     const rel = ((q.i - game.iStart) % track.N + track.N) % track.N; p.prevRel = rel; p.cp = game.cps.filter((c) => rel > c).length; camInit = false;
   },
@@ -454,5 +434,6 @@ window.__game = {
   selectCar, restart: restartRace,
   look(x, z, dist = 20, y = 1) { lookAt = { t: new T3.Vector3(x, y, z), dist }; },
   lookOff() { lookAt = null; },
-  track: { L: track.L, N: track.N }, LAPS, T_GO,
+  popups: () => scenery.snapshot(),
+  track: { L: track.L, N: track.N, atFraction: f => track.at(START_DISTANCE + f * track.L) }, LAPS, T_GO,
 };

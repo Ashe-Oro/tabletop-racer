@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.0 — Papercraft: tighter tilt, a bigger table, pop-up scenery
+
+- Tilt turns the wheels immediately. The cars grip the road more firmly through fast corners, and Space still lets you drift.
+- The picnic table covers four times the area. Each lap is twice as long, with faster straights and more rows of gold pickup cards.
+- Folded scenery springs upright the first time you drive past. It stays up for the rest of the race and folds away when you restart.
+
 ## 3.5.1 — Reverse to get off the wall
 
 - Classic and Papercraft now have a Reverse button next to Gas on phones. Hold it to brake, then back away from a wall. Keep steering as you reverse to line up with the track.
