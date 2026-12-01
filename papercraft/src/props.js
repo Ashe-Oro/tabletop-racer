@@ -249,7 +249,6 @@ export function basket(H, x, z) {
   const outline = [[hw, 0], ...handle, [-hw, 0], [-hw + th, 0], ...inner.slice().reverse().reverse(), [hw - th, 0]];
   void hp;
   H.popup(outline, (P) => { P.gradient(sh(C.wicker, 0.06), sh(C.wickerDark, 0.05), 0.3); P.felt(0.4); P.marks('hatch', { color: C.wickerDark, alpha: 0.55, size: 0.04, angle: 0.8 }); P.innerShade('#4a2a10', { alpha: 0.35, blurPx: 8 }); }, { x, z: z - d / 2 + 2, yaw: 0, order: -2 });
-  return [[x - 5.5, z, 6.5], [x + 5.5, z, 6.5], [x, z, 6.5]];
 }
 const breadSide = (P) => {
   const { box } = P;

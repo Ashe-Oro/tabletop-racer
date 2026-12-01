@@ -2,16 +2,22 @@
 
 Use the `papercraft` skill (.claude/skills/papercraft/SKILL.md; read it and the references it points to before writing code). Build a **playable** pop-up papercraft version of Tabletop Racer in this folder.
 
+## v3.5.0 update
+
+Landscape touch controls use direct tilt, a right-thumb gas pedal, left-thumb item use, fallback arrows and a pause menu.
+Five rows of gold cards supply darts, spread shots, bombs, ink slicks, shields and nitro to all four drivers. Picnic scenery
+stays beyond the kerbs. The overview, race and finish use full-frame focus. See README.md for controls and URL switches.
+
 ## The game
-Tabletop Racer is a Micro Machines-style top-down racer on a picnic table. Tiny toy cars race around a track laid over a wooden picnic table with a red/white gingham tablecloth strip, picnic clutter (ketchup and mustard bottles, paper plate, red cups, bottle cap, napkins, fork, picnic basket, sandwich, ants) acting as obstacles/scenery.
+Tabletop Racer is a Micro Machines-style top-down racer on a picnic table. Tiny toy cars race around a track laid over a wooden picnic table with a red/white gingham tablecloth strip, picnic clutter (ketchup and mustard bottles, paper plate, red cups, bottle cap, napkins, fork, picnic basket, sandwich, ants) as scenery outside the kerbs.
 Reference art (reference only, do NOT copy pixels; reinterpret everything as folded/cut paper): `reference/`
 - cars_v3_{stripe,pickup,f1,taxi}_8dir.png, cars_v3_contact.png, scale_sheet_v3.png (the 4 car designs: striped racer, pickup, F1, taxi)
 - picnic_*.png (props), 11/12/13-*.png (screenshots of the current pixel-art game)
 
 ## Must have
 - Vite or single-page Three.js app (use the skill's kit/templates; three.js via npm or CDN, whichever works offline-safe; prefer npm install into node_modules so it runs offline). `npm run dev` / `npm run build && npm run preview` must work.
-- Everything in papercraft: cars are folded/cut cardstock models (layered printed cards, visible fold creases, thin cut edges) in the 4 designs, each with its own colours/livery (striped racer, pickup truck, F1 car, taxi with roof sign). The track is a paper picnic table: printed wood-grain cardstock ground, a gingham cloth strip, paper-collage track boundary, layered die-cut obstacles (paper ketchup and mustard bottles as slotted/crossed cards, paper plate with scalloped edge as stepped stack, cups, bottle cap, napkins, basket, fork). Cardstock fibre textures (generate procedurally on canvas), soft coloured shadows, layered paper depth, pop-up feel (props spring up on hinges with overshoot at start; countdown cards pop up).
-- Keyboard driving (arrows/WASD), fun arcade handling with drift feel, collision with obstacles and track walls, camera following the player in the skill's tilt-shift macro lens look.
+- Everything in papercraft: cars are folded/cut cardstock models (layered printed cards, visible fold creases, thin cut edges) in the 4 designs, each with its own colours/livery (striped racer, pickup truck, F1 car, taxi with roof sign). The track is a paper picnic table: printed wood-grain cardstock ground, a gingham cloth strip, paper-collage track boundary, layered die-cut scenery (paper ketchup and mustard bottles as slotted/crossed cards, paper plate with scalloped edge as stepped stack, cups, bottle cap, napkins, basket, fork). Cardstock fibre textures (generate procedurally on canvas), soft coloured shadows, layered paper depth, pop-up feel (props spring up on hinges with overshoot at start; countdown cards pop up).
+- Keyboard driving (arrows/WASD), fun arcade handling with drift feel, collisions with cars and kerb walls, and a chase camera with a crisp view from top to bottom.
 - A closed circuit with checkpoints; at least one full lap works; 3 AI rival cars (the other designs) following a racing line; lap counter, lap timer, best lap, position. 3-2-1-GO countdown, finish screen with restart (R).
 - Car select (1-4 keys or simple screen) is nice to have; default player is the striped racer.
 - HUD in paper style (paper UI cards).

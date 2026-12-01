@@ -43,7 +43,7 @@
       "id": "papercraft",
       "name": "Papercraft",
       "tagline": "Pop-up paper diorama",
-      "description": "Folded cardstock cars and die-cut picnic props that spring up on hinges, shot through a tilt-shift macro lens. Experimental: no track items yet.",
+      "description": "Tilt or use the keyboard to race folded paper cars around a pop-up picnic. Collect gold cards for darts, ink slicks, shields and boosts.",
       "path": "/papercraft/",
       "thumb": "/skins/papercraft.svg",
       "tags": ["three.js", "paper", "experimental"]

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.0 — Papercraft: motion controls, items, open road
+
+- On phones, turn to landscape, tap to start, tilt to steer and hold Gas. Pause to change sensitivity or re-centre. On-screen arrows appear when motion is unavailable.
+- The fork and bottle caps are off the racing line. The picnic props sit beyond the kerbs, and the whole table stays in focus.
+- Gold pickup cards give you and your rivals paper darts, a three-dart spread, pop bombs, ink slicks, shields and nitro. Use your item with E, Enter or the left-thumb button.
+
 ## 3.4.3 — Tilt steering only steers when you tilt
 
 - Removed the **Aim** tilt mode. It steered the car toward the direction of the track whenever the phone was level, so the car drove itself around corners. Tilt steering is now always direct: tilt left or right to turn, and hold the phone level (within the small dead zone around your calibrated centre) to go straight. The car no longer steers on its own. The Tilt steering option is gone from the pause menu; Tilt sensitivity and Re-centre tilt are unchanged.

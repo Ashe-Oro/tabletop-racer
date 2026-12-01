@@ -163,3 +163,8 @@ export class MobileInput {
     return this.lastControls
   }
 }
+
+export function touchEnabled(override: string | null) {
+  if (override === '0' || override === '1') return override === '1'
+  return matchMedia('(pointer: coarse) and (hover: none)').matches
+}

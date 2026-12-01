@@ -1,8 +1,10 @@
+import { PICKUP_RESPAWN, NITRO_DURATION, SHOTGUN_SPREAD, OIL_LIFE, BOMB_FUSE, BOMB_ARM, rivalWantsItem } from './item-rules'
+export { PICKUP_RESPAWN, NITRO_DURATION, SHOTGUN_SPREAD, OIL_LIFE, BOMB_FUSE, BOMB_ARM } from './item-rules'
 import type { Car } from './car'
 import { WHEEL_CENTERS } from './cars'
 import { boxContact, circleContact } from './collision'
 import type { Circle, Solid } from './collision'
-import { clamp, dot } from './geometry'
+import { dot } from './geometry'
 import type { Point } from './geometry'
 import { defaultTrack } from './track'
 import type { GameTrack } from './track'
@@ -18,26 +20,20 @@ export const ITEM_NAMES: Record<ItemId, string> = {
 const ITEM_ODDS: Record<ItemId, number> = { nitro: 3, oil: 2, bullet: 3, shotgun: 2, bomb: 2 }
 
 export const PICKUP_RADIUS = 15
-export const PICKUP_RESPAWN = 4
 
-export const NITRO_DURATION = 1.6
 export const NITRO_KICK = 70
 
 export const BULLET_SPEED = 560
 export const BULLET_RADIUS = 2.5
 export const BULLET_LIFE = 1.25
 export const SHOTGUN_LIFE = 0.55
-export const SHOTGUN_SPREAD = 0.2
 const BULLET_SPIN = 0.85
 
 export const OIL_RADIUS = 14
-export const OIL_LIFE = 14
 const OIL_SPIN = 0.8
 const OIL_OWNER_GRACE = 1
 
 export const BOMB_RADIUS = 8
-export const BOMB_FUSE = 2.6
-export const BOMB_ARM = 0.45
 export const BLAST_RADIUS = 52
 const BLAST_PUSH = 240
 const BLAST_SPIN = 1.1
@@ -315,14 +311,6 @@ export class ItemSystem {
   }
 }
 
-function relative(car: Car, other: Car) {
-  const dx = other.position.x - car.position.x
-  const dy = other.position.y - car.position.y
-  const c = Math.cos(car.heading)
-  const s = Math.sin(car.heading)
-  return { along: dx * c + dy * s, side: Math.abs(-dx * s + dy * c) }
-}
-
 /** True when the route runs nearly straight for the next stretch from `distance`. */
 export function routeIsStraight(distance: number, length = 320, track = defaultTrack) {
   const { forward } = track.sampleRoute(distance)
@@ -343,17 +331,10 @@ export interface ItemSituation {
 /** Simple rules for AI drivers (and autopilot) deciding when to use their item. */
 export function shouldUseItem({ item, car, traffic, heldTime, straight }: ItemSituation) {
   if (heldTime < 0.4 || car.spinTimer > 0 || car.respawnBlink > 0) return false
-  const others = traffic.filter(other => other !== car).map(other => relative(car, other))
-  switch (item) {
-    case 'nitro':
-      return (straight && car.speed > 0.8 * car.speedCap) || heldTime > 12
-    case 'bullet':
-      return others.some(({ along, side }) => along > 20 && along < 420 && side < 9 + along * 0.04) || heldTime > 10
-    case 'shotgun':
-      return others.some(({ along, side }) => along > 12 && along < 200 && side < 10 + along * clamp(SHOTGUN_SPREAD * 1.4, 0, 1))
-        || heldTime > 10
-    case 'oil':
-    case 'bomb':
-      return others.some(({ along, side }) => along < -18 && along > -170 && side < 34) || heldTime > 9
-  }
+  const x = Math.cos(car.heading), y = Math.sin(car.heading)
+  const others = traffic.filter(other => other !== car).map(other => {
+    const dx = other.position.x - car.position.x, dy = other.position.y - car.position.y
+    return { along: dx * x + dy * y, side: Math.abs(-dx * y + dy * x) }
+  })
+  return rivalWantsItem(item, others, heldTime, straight, car.speed > 0.8 * car.speedCap)
 }
