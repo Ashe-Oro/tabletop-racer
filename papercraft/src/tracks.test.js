@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { Box3, Matrix4, MeshBasicMaterial, Triangle, Vector3 } from 'three';
 import { paperLens, paperTracks, selectPaperTrack } from './tracks.js';
+import { buildGantry } from './gantry.js';
 import { buildTrack, START_DISTANCE, TRACK_HALF, WALL } from './track.js';
 import { countdownPositions, firstApproach, sceneryLayout } from './scenery.js';
 import { createGame, LAPS } from './game.js';
@@ -48,6 +50,43 @@ describe.each(paperTracks)('$name', definition => {
         }
       }
     });
+  });
+
+  it('keeps every gantry triangle clear of the start straight throughout the intro', () => {
+    const start = track.at(START_DISTANCE);
+    const { group, flap } = buildGantry(start, definition, { materials: [new MeshBasicMaterial()] });
+    // Put the production meshes in the track's coordinate frame, including any hinge rotation.
+    const toRoad = new Matrix4().makeRotationY(Math.atan2(start.tx, start.tz))
+      .setPosition(start.x, 0, start.z).invert();
+    const corridor = new Box3(new Vector3(-WALL - 1, -0.1, -10), new Vector3(WALL + 1, 5.9, 10));
+    const face = new Triangle();
+    function checkClearance() {
+      group.updateMatrixWorld(true);
+      group.traverse(mesh => {
+        if (!mesh.isMesh) return;
+        const transform = new Matrix4().multiplyMatrices(toRoad, mesh.matrixWorld);
+        const vertices = mesh.geometry.getAttribute('position');
+        for (let i = 0; i < vertices.count; i += 3) {
+          face.setFromAttributeAndIndices(vertices, i, i + 1, i + 2);
+          for (const vertex of [face.a, face.b, face.c]) vertex.applyMatrix4(transform);
+          if (corridor.intersectsTriangle(face)) throw new Error('Gantry triangle crosses the start straight');
+        }
+      });
+    }
+    checkClearance();
+    if (definition.id === 'picnic') {
+      expect(flap.p).toBe(0);
+      flap.set(1);
+      let maxOpen = 0;
+      for (let frame = 0; frame < 240; frame++) {
+        maxOpen = Math.max(maxOpen, flap.update(1 / 120));
+        checkClearance();
+      }
+      expect(maxOpen).toBeGreaterThan(1);
+      expect(flap.p).toBeCloseTo(1, 2);
+      flap.reset(0);
+      checkClearance();
+    }
   });
 
   it('fits ten item rows and three checkpoints to this centreline', () => {

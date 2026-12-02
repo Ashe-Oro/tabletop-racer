@@ -2,6 +2,8 @@
 
 Race four folded-card cars through four pop-up circuits in three.js. Drive close to a piece to unfold it.
 The scenery stays upright for the rest of the race and folds flat when you restart.
+On Picnic, the pieces closest to the grid begin to unfold at GO. On the three new tracks,
+the scenery waits until you drive away from the grid.
 
 ## Tracks
 
@@ -70,7 +72,7 @@ Add `?items=0` to race with a clear track and no items.
 
 - `index.html`: the page.
 - `src/main.js`: the world build, prop
-  placement, kerbs, gantry, countdown cards, life (ants, butterflies, leaves, cloud shadows, confetti), pencil skid
+  placement, kerbs, countdown cards, life (ants, butterflies, leaves, cloud shadows, confetti), pencil skid
   marks, the camera and the `window.__game` debug hook.
 - `src/track.js`: the circuit as a closed spline, resampled by arc length, with nearest-point and curvature queries.
 - `src/game.js`: car physics (arcade grip and drift), wall and car collisions, AI racing line, checkpoints,
@@ -81,6 +83,7 @@ Add `?items=0` to race with a clear track and no items.
 - `src/items.js` and `src/item-art.js` implement item simulation and reusable folded models.
 - `src/tracks.js` selects the course and lens. The files in `src/tracks/` supply each route, palette, ground print and scenery layout.
 - `src/road-print.js` prints the road, grid and markings on each course's ground.
+- `src/gantry.js` builds the start arch. Picnic's banner unfolds from a crease above the crossbar.
 - `src/scenery.js` lays out each piece beyond the kerbs and tracks first visits. `src/track-scenery.js` connects visits to the paper hinges.
 - `src/garden.js` and `src/picnic.js` build the original picnic pieces.
 - `src/harness.js`, `src/papercraft/lib/`: the papercraft harness and kit, adapted for the mobile pause gate and full-frame focus.

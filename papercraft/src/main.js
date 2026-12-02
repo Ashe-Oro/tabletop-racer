@@ -45,7 +45,8 @@ import { createHUD } from './hud.js';
 import { createScenery } from './track-scenery.js';
 import { selectPaperTrack, paperLens } from './tracks.js';
 import { printCircuit } from './road-print.js';
-import { trackPicker } from './track-picker.js';
+import { desktopTrackPicker } from './track-picker.js';
+import { buildGantry } from './gantry.js';
 import { countdownPositions } from './scenery.js';
 import { createMobile } from './mobile.js';
 import { itemArt } from './item-art.js';
@@ -84,9 +85,8 @@ const detail = picnic ? { x0: -150, x1: 150, z0: -104, z1: 92 } : {
 };
 H.printGround(tools => printCircuit(tools, H.bounds, track, definition), { detailArea: detail });
 
-const picker = trackPicker(definition);
-const mobile = createMobile(params, itemsEnabled, () => game.state.keys.clear(), restartRace, picker, definition.name);
-if (!mobile) document.querySelector('.skins').after(picker);
+const mobile = createMobile(params, itemsEnabled, () => game.state.keys.clear(), restartRace, definition);
+if (!mobile) document.querySelector('.skins').after(desktopTrackPicker(definition, H.renderer.domElement));
 const game = createGame(track, {
   itemsEnabled, mobile: mobile?.input,
   onEffect: (kind, p) => burst.spawn([p.x, 1.2, p.z], {
@@ -124,27 +124,13 @@ const scenery = createScenery(H, track, definition);
   }
 }
 
-// ---- the start gantry: one die-cut card arching over the road, popsicle-stick legs and a chequered banner -------------
-{
-  const span = WALL + 1.3, legW = 1.1, top = 8.6, bot = 6.0;
-  const pts = [[-span - legW, 0], [-span, 0], [-span, bot], [span, bot], [span, 0], [span + legW, 0], [span + legW, top], [-span - legW, top]];
-  const paint = (P) => {
-    P.fill('#e0bd84'); P.felt(0.5);
-    P.draw((g) => { g.strokeStyle = P2.rgba('#a47a46', 0.5); g.lineWidth = 0.06; for (const x0 of [-span - legW, span]) for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x0 + 0.2 + k * 0.22, 0); g.lineTo(x0 + 0.25 + k * 0.2, bot); g.stroke(); } });
-    P.layer((g) => { g.beginPath(); g.roundRect(-span - legW + 0.2, bot + 0.2, 2 * (span + legW) - 0.4, top - bot - 0.4, 0.3); g.fill(); }, C.cream, { lip: 0.7, shadow: 0.9 });
-    P.layer((g) => { const n = 26, w = (2 * (span + legW) - 0.4) / n; for (let k = 0; k < n; k++) for (let r = 0; r < 2; r++) if ((k + r) % 2 === 0) g.fillRect(-span - legW + 0.2 + k * w, bot + 0.2 + r * 0.35, w, 0.35); }, '#2f2622', { lip: 0.2, shadow: 0.4 });
-    P.layer((g) => { g.save(); g.translate(0, bot + 1.65); g.scale(1, -1); g.font = 'bold 1.25px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(picnic ? 'TABLETOP  GRAND  PRIX' : definition.name.toUpperCase(), 0, 0); g.restore(); }, '#c0392b', { lip: 0.5, shadow: 0.7 });
-  };
-  const yaw = Math.atan2(-START.tx, -START.tz);
-  if (picnic) {
-    const gate = H.popup(pts, paint, { x: START.x, z: START.z, yaw });
-    H.cue(0.05, () => H.fold(gate));
-  } else {
-    const gate = makeCard(pts, { paint, ...H.cardOpts(START.x, START.z) });
-    gate.position.set(START.x, 0.03, START.z);
-    gate.rotation.y = yaw;
-    H.scene.add(gate);
-  }
+// ---- the start gantry ---------------------------------------------------------------------------------------------
+const gantry = buildGantry(START, definition, H.cardOpts(START.x, START.z));
+H.scene.add(gantry.group);
+if (gantry.flap) {
+  H.cue(0.05, () => H.fold(gantry.flap));
+  H.onStep((_, dt) => gantry.flap.update(dt));
+  H.onRestart(() => gantry.flap.reset(0));
 }
 
 // ---- countdown flash cards: their own hinges, raised by the race clock ---------------------------------------------
@@ -285,10 +271,11 @@ function selectCar(k) {
 }
 
 // ---- the step: race, visuals, countdown -----------------------------------------------------------------------------
-let leftGrid = false;
+// Picnic starts checking proximity at GO. The other courses wait for the player to leave the grid.
+let sceneryArmed = picnic;
 let shown = [false, false, false, false], folded = false;
 H.onRestart(() => {
-  scenery.reset(); lookAt = null; leftGrid = false;
+  scenery.reset(); lookAt = null; sceneryArmed = picnic;
   mobile?.reset(); game.reset(); skidI = 0; skids.count = 0; camInit = false; finK = 0; shown = [false, false, false, false]; folded = false;
   for (const h of countCards) h.reset(0);
   life.reset(H.target);
@@ -299,11 +286,11 @@ H.onStep((t, dt) => {
   game.step(dt);
   if (game.state.phase === 'race') {
     const player = game.state.player;
-    if (!leftGrid) {
+    if (!sceneryArmed) {
       const grid = game.gridPose(player.slot);
-      leftGrid = Math.hypot(player.x - grid.x, player.z - grid.z) > 2;
+      sceneryArmed = Math.hypot(player.x - grid.x, player.z - grid.z) > 2;
     }
-    if (leftGrid) scenery.update(player.x, player.z);
+    if (sceneryArmed) scenery.update(player.x, player.z);
   }
   mobile?.draw(game.state);
   drawItems?.(t);
