@@ -176,7 +176,7 @@ export function createGame(track, { onBump = () => {}, onLap = () => {}, itemsEn
       let inp = racing ? inputFor(c, dt) : { throttle: 0, brake: 0, steer: 0, hand: false };
       if (c.finished && c === state.player && !state.autopilot) inp = { ...inputFor(c, dt), throttle: 0, brake: 0.3 };   // coast after the flag
       else if (c.finished) inp = { ...inp, throttle: inp.throttle * 0.6 };
-      c.onCloth = c.x > CLOTH.x0 && c.x < CLOTH.x1;
+      c.onCloth = track.id === 'picnic' && c.x > CLOTH.x0 && c.x < CLOTH.x1;
       if (c.spin > 0) inp = { throttle: 0, brake: 0, steer: 0, hand: false };
       physics(c, inp, dt);
     }

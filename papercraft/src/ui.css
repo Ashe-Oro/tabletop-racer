@@ -53,3 +53,15 @@
 .paper-mobile #pc-sheet { width: min(400px,76vw); padding: 16px 22px; }
 .paper-mobile #pc-sheet .foot { display: none; }
 .paper-mobile:has(.veil:not([hidden])) .pc { visibility: hidden; }
+
+body > .track-choice {
+  position: fixed; z-index: 11; left: 14px; bottom: 49px;
+  display: grid; gap: 2px; padding: 6px 10px; background: #f6ecd6; color: #4a2e20;
+  box-shadow: 1px 3px 5px #55351c44; transform: rotate(-1.2deg);
+  font: 600 10px Georgia, serif; text-transform: uppercase; letter-spacing: .12em;
+}
+body > .track-choice select {
+  color: inherit; background: transparent; border: 0; margin-left: -4px;
+  font: italic 16px Georgia, serif; cursor: pointer;
+}
+#paper-controls .menu .track-choice { border-bottom: 0; padding-bottom: 0; }

@@ -43,10 +43,40 @@
       "id": "papercraft",
       "name": "Papercraft",
       "tagline": "Pop-up paper diorama",
-      "description": "Tilt to steer a paper car around a picnic table four times its original size. Race for gold item cards and watch the scenery unfold as you drive past.",
+      "description": "Race four tracks in folded paper. Collect gold item cards and unfold the scenery as you drive.",
       "path": "/papercraft/",
       "thumb": "/skins/papercraft.svg",
-      "tags": ["three.js", "paper", "experimental"]
+      "tags": ["three.js", "paper", "experimental"],
+      "tracks": [
+        {
+          "id": "picnic",
+          "name": "Picnic Circuit",
+          "tagline": "Wood grain · Gingham straight",
+          "blurb": "Round the sandwich plate and cross the gingham as cottages and windmills unfold.",
+          "thumb": "/skins/tracks/papercraft-picnic.jpg"
+        },
+        {
+          "id": "mountain",
+          "name": "Downhill Mountain",
+          "tagline": "Snowfield · Alpine switchbacks",
+          "blurb": "Double back through snowy pines and pass a cable car on the way down the mountain.",
+          "thumb": "/skins/tracks/papercraft-mountain.jpg"
+        },
+        {
+          "id": "beach",
+          "name": "Beach",
+          "tagline": "Packed sand · Timber boardwalk",
+          "blurb": "Sweep onto the boardwalk above the breakers, then head inland past parasols and sandcastles.",
+          "thumb": "/skins/tracks/papercraft-beach.jpg"
+        },
+        {
+          "id": "bbq",
+          "name": "Backyard BBQ",
+          "tagline": "Lawn · Patio cookout",
+          "blurb": "Thread a toy car between a towering charcoal grill, folding lawn chairs and a stack of burger fixings.",
+          "thumb": "/skins/tracks/papercraft-bbq.jpg"
+        }
+      ]
     }
   ]
 }

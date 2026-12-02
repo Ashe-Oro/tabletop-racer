@@ -1,5 +1,5 @@
-import { rng } from 'papercraft/lib/paperkit-2d.js';
-import { firstApproach, sceneryLayout } from './scenery.js';
+import { picnicLayout } from './tracks/picnic-layout.js';
+import { paintPicnicGround, finishPicnicGround } from './tracks/picnic-ground.js';
 import * as PR from './props.js';
 import { gardenPrints, cottage } from './garden.js';
 
@@ -8,7 +8,7 @@ const prints = {
   grapes: PR.grapes, greenGrapes: seed => PR.grapes(seed, PR.C.grapeGreen),
   salt: seed => PR.shaker(seed, true), pepper: seed => PR.shaker(seed, false), strawberry: PR.strawberry,
 };
-const crossed = new Set(['ketchup','mustard','salt','pepper','grapes','greenGrapes','strawberry','pine','orchard','mushroom','bush']);
+const crossed = ['ketchup','mustard','salt','pepper','grapes','greenGrapes','strawberry','pine','orchard','mushroom','bush'];
 // Flat snacks read as little shop-window displays when propped on their gingham easels.
 const rests = {
   fork: { foot: 0, ridge: -8.0, width: 2.65, angle: 0.30 },
@@ -22,46 +22,25 @@ const flat = {
   cap: (H, seed) => PR.bottleCap(H, '#3d6fb0', seed),
 };
 
-/** Build the book once. A race update can only queue existing hinges. */
-export function createScenery(H, track) {
-  const pieces = sceneryLayout(track), shared = new Map(), random = rng(4242);
-  pieces.forEach((piece, i) => {
-    const {kind,x,z,scale} = piece, seed = i + 51;
-    const firstHinge = H.hinges.length;
-    if (prints[kind]) {
-      const cross = kind === 'melon' ? 'half' : crossed.has(kind);
-      if (!shared.has(kind)) {
-        const [pts, paint] = prints[kind](seed);
-        shared.set(kind, {pts, materials: H.printed(pts, paint, {cross, res: 0.82})});
-      }
-      const {pts, materials} = shared.get(kind);
-      const yaw = cross ? (random() < 0.5 ? -1 : 1) * (0.34 + 0.18 * random()) : (random() - 0.5) * 0.48;
-      H.popup(pts, null, {materials, x, z, scale, yaw, cross});
-    } else if (flat[kind]) {
-      const art = flat[kind](H, seed);
-      const node = rests[kind] ? PR.paperRest(H, art, {...rests[kind], seed}) : art;
-      H.popup(null, null, {node, x, z, self: true, height: 1.2, yaw: (random() - 0.5) * 0.48});
-      if (kind === 'plate') PR.sandwich(H, x - 0.5, z + 0.6, 0.3);
-    } else if (kind === 'cup') {
-      PR.cupTube(H,x,z,{seed});
-    } else if (kind === 'apple') {
-      PR.appleDome(H,x,z,seed);
-    } else if (kind === 'cottage') {
-      cottage(H,x,z,seed);
-    } else {
-      PR[kind](H,x,z);
-    }
-    piece.hinges = H.hinges.slice(firstHinge);
-    for (const h of piece.hinges) h.group.userData.picnicIndex = i;
-  });
-
-  const visits = firstApproach(pieces,
-    (piece, delay) => piece.hinges.forEach((h, i) => H.fold(h, true, delay + i * 0.025)),
-    piece => piece.hinges.forEach(h => h.reset(0)));
-  return {
-    update: visits.update, reset: visits.reset,
-    snapshot: () => pieces.map(({kind,x,z,r,triggerRadius,hinges},i) => ({
-      kind, x, z, r, radius: triggerRadius, fired: visits.hasFired(pieces[i]), open: hinges[0].p,
-    })),
-  };
+function buildVolume(H, { kind, x, z }, seed, random) {
+  if (flat[kind]) {
+    const art = flat[kind](H, seed);
+    const node = rests[kind] ? PR.paperRest(H, art, {...rests[kind], seed}) : art;
+    H.popup(null, null, {node, x, z, self: true, height: 1.2, yaw: (random() - 0.5) * 0.48});
+    if (kind === 'plate') PR.sandwich(H, x - 0.5, z + 0.6, 0.3);
+  } else if (kind === 'cup') {
+    PR.cupTube(H,x,z,{seed});
+  } else if (kind === 'apple') {
+    PR.appleDome(H,x,z,seed);
+  } else if (kind === 'cottage') {
+    cottage(H,x,z,seed);
+  } else {
+    PR[kind](H,x,z);
+  }
 }
+
+export const picnic = {
+  ...picnicLayout, prints, crossed, buildVolume, paintGround: paintPicnicGround, finishGround: finishPicnicGround,
+  palette: { ...PR.C, ground: PR.C.wood, kerb: '#c8463a', kerbLight: '#f0e4c9', rumble: '#c43c30',
+    rumbleLight: '#f1e5cb', shadow: '#9a5a2c', haze: '#d9c6a4' },
+};

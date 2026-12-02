@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.0 — Three new Papercraft tracks
+
+- Take the snowy switchbacks on Downhill Mountain, cross the Beach boardwalk, or race a toy car past a giant charcoal grill in Backyard BBQ. Each course has its own paper scenery to unfold as you drive.
+- Choose any of the four Papercraft courses from the homepage, the in-race track selector, or the pause menu on a phone. Restart to race the same course again.
+
 ## 3.6.0 — Papercraft: tighter tilt, a bigger table, pop-up scenery
 
 - Tilt turns the wheels immediately. The cars grip the road more firmly through fast corners, and Space still lets you drift.

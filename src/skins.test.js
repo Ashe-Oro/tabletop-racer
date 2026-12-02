@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { paperTracks } from '../papercraft/src/tracks.js'
 import catalog from '../public/skins.json'
 import trackIds from '../tracks/index.json'
 
@@ -27,8 +28,17 @@ describe('homepage track picker', () => {
     expect(classic.description).toMatch(/\b(four|4) tracks\b/i)
   })
 
-  it('leaves Papercraft without a track picker', () => {
-    expect(papercraft).toBeDefined()
-    expect(papercraft).not.toHaveProperty('tracks')
+  it('links every Papercraft track by its game ID, name and overview', () => {
+    expect(papercraft.path).toBe('/papercraft/')
+    expect(papercraft.description).toMatch(/four tracks/i)
+    expect(papercraft.tracks.map(({ id, name }) => [id, name])).toEqual(paperTracks.map(({ id, name }) => [id, name]))
+    for (const { id, thumb, blurb, tagline } of papercraft.tracks) {
+      expect(blurb).toMatch(/\S/)
+      expect(tagline).toMatch(/\S/)
+      expect(thumb).toBe(`/skins/tracks/papercraft-${id}.jpg`)
+      const image = readFileSync(new URL(`../public${thumb}`, import.meta.url))
+      expect(image.readUInt16BE()).toBe(0xffd8)
+      expect(image.length).toBeLessThan(150_000)
+    }
   })
 })

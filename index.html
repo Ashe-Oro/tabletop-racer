@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a1210">
   <title>Tabletop Racer · Choose a skin</title>
-  <meta name="description" content="Tiny toy cars racing round a picnic table. Pick a skin: pixel-art Classic or pop-up Papercraft.">
+  <meta name="description" content="Race tiny toy cars on eight tracks in pixel-art Classic and pop-up Papercraft.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23c0392b'/%3E%3Crect x='2' y='6' width='12' height='5' fill='%23f3e6c8'/%3E%3C/svg%3E">
   <style>
     :root { --ink:#1a1210; --cream:#f3e6c8; --red:#c0392b; --wood:#c58a4a; --card:#fff8e6; }
@@ -40,6 +40,13 @@
     .play { display: inline-block; margin-top: 14px; padding: 8px 18px; background: var(--red); color: #fff; border: 3px solid var(--ink); border-radius: 4px; font-weight: 800; letter-spacing: .04em; }
     #skins h3 { margin: 22px 0 10px; font-size: 1.15rem; }
     .tracks { display: grid; gap: 28px; }
+    .skin-links { display: none; }
+    @media (max-width: 747px) {
+      header { padding-top: 30px; }
+      .skin-links { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+      .skin-links a { color: var(--ink); padding: 8px 12px; font-weight: 700; text-underline-offset: 3px; }
+      #skins > li { scroll-margin-top: 12px; }
+    }
     footer { padding: 0 20px 28px; text-align: center; font-size: .85rem; opacity: .65; }
     footer a { color: inherit; }
     .err { text-align: center; }
@@ -48,7 +55,8 @@
 <body>
   <header>
     <h1>Tabletop <span>Racer</span></h1>
-    <p>Tiny toy cars, one picnic table. Pick a skin. The race is the same, the art is not.</p>
+    <p>Pick a skin and a track for your next toy-car race.</p>
+    <nav class="skin-links" aria-label="Jump to a skin"></nav>
   </header>
   <main>
     <ul id="skins" aria-label="Skins"><li class="err">Loading skins…</li></ul>
@@ -56,48 +64,6 @@
   <footer>
     <a href="https://github.com/Ashe-Oro/tabletop-racer">Source on GitHub</a>
   </footer>
-  <script>
-    function createCard({ name, thumb, tagline, tags }, href, description) {
-      const a = document.createElement('a')
-      a.className = 'skin'; a.href = href
-      const img = new Image(); img.alt = ''; img.loading = 'lazy'; img.src = thumb
-      const body = document.createElement('div'); body.className = 'body'
-      const h = document.createElement('h2'); h.textContent = name
-      const t = document.createElement('p'); t.className = 'tagline'; t.textContent = tagline
-      const d = document.createElement('p'); d.textContent = description
-      body.append(h, t, d)
-      if (tags?.length) {
-        const chips = document.createElement('div'); chips.className = 'tags'
-        for (const tag of tags) {
-          const chip = document.createElement('span'); chip.textContent = tag; chips.append(chip)
-        }
-        body.append(chips)
-      }
-      const play = document.createElement('span'); play.className = 'play'; play.textContent = 'PLAY ' + name.toUpperCase()
-      body.append(play); a.append(img, body)
-      return a
-    }
-
-    // Skins come from /skins.json so adding one never touches this page.
-    fetch('/skins.json').then(r => r.json()).then(({ skins }) => {
-      const list = document.getElementById('skins')
-      list.replaceChildren(...skins.map(s => {
-        const li = document.createElement('li')
-        li.append(createCard(s, s.path, s.description))
-        if (s.tracks?.length) {
-          const heading = document.createElement('h3'); heading.textContent = 'Pick a track'
-          const tracks = document.createElement('ul'); tracks.className = 'tracks'
-          for (const track of s.tracks) {
-            const row = document.createElement('li')
-            const href = s.path + '?' + new URLSearchParams({ track: track.id })
-            row.append(createCard(track, href, track.blurb))
-            tracks.append(row)
-          }
-          li.append(heading, tracks)
-        }
-        return li
-      }))
-    }).catch(() => { document.querySelector('.err').textContent = 'Could not load the skin list.' })
-  </script>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

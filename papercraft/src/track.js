@@ -1,3 +1,5 @@
+import { picnicLayout } from './tracks/picnic-layout.js';
+
 // Track: a closed Catmull-Rom centreline resampled by arc length, with nearest-point queries, curvature and the
 // lateral frame (normal) used by the walls, the racing line, checkpoints and positions.
 
@@ -6,22 +8,15 @@ export const WALL = TRACK_HALF + 0.45;  // where the kerb tabs stand (lateral di
 export const START_DISTANCE = 48;      // arc distance to the chequered line
 export const CLOTH = { x0: 24, x1: 80 };
 
-// control points (x, z) on the table, in driving order. The camera looks toward -z, so the start straight on the
-// left runs UP the screen (the chase camera sits behind the cars there) under the start gantry.
-const CTRL = [
-  [-110, 32], [-114, 0], [-112, -32], [-100, -62], [-72, -74], [-44, -60], [-24, -32], [0, -20], [28, -36],
-  [48, -64], [80, -72], [108, -56], [116, -24], [100, 4], [76, 16], [68, 40], [48, 60], [12, 62], [-24, 52], [-60, 60], [-92, 58],
-];
-
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
   return [0, 1].map((k) => 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3));
 }
 
-export function buildTrack(step = 0.5) {
-  const n = CTRL.length, dense = [];
+export function buildTrack(step = 0.5, { id, ctrl } = picnicLayout) {
+  const n = ctrl.length, dense = [];
   for (let i = 0; i < n; i++) {
-    const p0 = CTRL[(i - 1 + n) % n], p1 = CTRL[i], p2 = CTRL[(i + 1) % n], p3 = CTRL[(i + 2) % n];
+    const p0 = ctrl[(i - 1 + n) % n], p1 = ctrl[i], p2 = ctrl[(i + 1) % n], p3 = ctrl[(i + 2) % n];
     for (let k = 0; k < 80; k++) dense.push(catmull(p0, p1, p2, p3, k / 80));
   }
   // arc length resample
@@ -58,5 +53,5 @@ export function buildTrack(step = 0.5) {
   /** distance from (px, pz) to the centreline (global, coarse then fine): used to keep props off the road */
   function distTo(px, pz) { return nearest(px, pz, -1, 6).d; }
   const at = (s) => { const i = wrap(Math.round(s / ds)); return { x: x[i], z: z[i], tx: tx[i], tz: tz[i], nx: nx(i), nz: nz(i), i }; };
-  return { N, L, ds, x, z, tx, tz, nx, nz, curv, nearest, distTo, wrap, at, ctrl: CTRL };
+  return { N, L, ds, x, z, tx, tz, nx, nz, curv, nearest, distTo, wrap, at, ctrl, id };
 }

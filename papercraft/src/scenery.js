@@ -1,36 +1,6 @@
 import { START_DISTANCE, WALL } from './track.js';
 
-// Radii enclose the sweep down to the page, including the unrolled walls and lids of the folded volumes.
-const footprint = {
-  basket: 24, plate: 12.8, melon: 7.7, cheese: 7.4, ketchup: 8.8, mustard: 8.8,
-  salt: 4.6, pepper: 4.6, cup: 10.6, lemon: 3.3, apple: 5.1, greenGrapes: 5.2, grapes: 5.2,
-  cookie: 3.6, strawberry: 3.1, napkins: 5.8, cap: 2.9, fork: 13.2,
-  pine: 8.6, orchard: 8.9, bush: 4.6, mushroom: 4.5, flowers: 5.5, cottage: 10.4,
-  tent: 6.8, teacup: 5.8, windmill: 9.2, bunting: 8.0, lantern: 6.5, signpost: 6.3,
-  blueberry: 1.4, cherry: 2.3, peanut: 1.4, chip: 1.2, tomato: 1.6,
-};
-
-// Each row dresses one section of the lap: a landmark and its companions on one bank,
-// another small grouping across the road. Changing the cast along the route gives each bend its own identity.
-const spreads = [
-  ['bunting', 'signpost', 'flowers', 'lantern', 'cup', 'cap'],
-  ['basket', 'apple', 'cookie', 'teacup', 'napkins', 'lemon'],
-  ['tent', 'pine', 'mushroom', 'pine', 'lantern', 'bush'],
-  ['cottage', 'flowers', 'orchard', 'orchard', 'apple', 'bush'],
-  ['windmill', 'bunting', 'flowers', 'cottage', 'bush', 'mushroom'],
-  ['orchard', 'orchard', 'apple', 'greenGrapes', 'melon', 'strawberry'],
-  ['ketchup', 'mustard', 'salt', 'plate', 'fork', 'pepper'],
-  ['teacup', 'napkins', 'cookie', 'fork', 'lantern', 'flowers'],
-  ['melon', 'grapes', 'strawberry', 'windmill', 'flowers', 'signpost'],
-  ['pine', 'pine', 'mushroom', 'tent', 'lantern', 'pine'],
-  ['bunting', 'signpost', 'teacup', 'ketchup', 'mustard', 'cup'],
-  ['cottage', 'orchard', 'flowers', 'orchard', 'mushroom', 'bush'],
-  ['plate', 'cup', 'cheese', 'teacup', 'lemon', 'napkins'],
-  ['windmill', 'flowers', 'bush', 'bunting', 'mushroom', 'flowers'],
-  ['tent', 'lantern', 'pine', 'melon', 'apple', 'grapes'],
-  ['bunting', 'cup', 'cap', 'mustard', 'ketchup', 'cookie'],
-];
-const crumbs = ['cherry', 'chip', 'peanut', 'blueberry', 'tomato'];
+import { picnicLayout } from './tracks/picnic-layout.js';
 
 export function clearOfRoad(track, x, z, r) {
   return track.distTo(x, z) >= WALL + r + 1;
@@ -39,13 +9,25 @@ export function clearOfRoad(track, x, z, r) {
 /** The countdown is part of the starting grid illustration. Its four cards need room to swing flat too. */
 export function countdownPositions(track) {
   const p = track.at(START_DISTANCE - 8);
+  if (track.id !== 'picnic') {
+    // A row that fits beside the grid can still meet a returning hairpin. Allow for the
+    // complete diagonal of a flat card and choose a bank for the entire countdown.
+    for (const side of [1, -1]) {
+      const row = Array.from({ length: 4 }, (_, i) => {
+        const offset = side * (WALL + 9 + i * 6.2);
+        return { x: p.x + p.nx * offset, z: p.z + p.nz * offset };
+      });
+      if (row.every(q => clearOfRoad(track, q.x, q.z, 7.1))) return row;
+    }
+    throw new Error('No clear bank for the countdown on ' + track.id);
+  }
   return Array.from({ length: 4 }, (_, i) => ({
     x: p.x + p.nx * (WALL + 3.6) + i * 5.9 + 3,
     z: p.z + p.nz * (WALL + 3.6) - 3 - i * 0.6,
   }));
 }
 
-export function sceneryLayout(track) {
+export function sceneryLayout(track, { spreads, footprint, crumbs = [], crumbCount = 48, canPlace } = picnicLayout) {
   const placed = [];
   const start = START_DISTANCE;
   const countdown = countdownPositions(track);
@@ -58,6 +40,7 @@ export function sceneryLayout(track) {
         for (const extra of [0, 3, 6, 9, 12]) {
           const out = WALL + r + depth + extra;
           const x = p.x + p.nx * bank * out, z = p.z + p.nz * bank * out;
+          if (canPlace && !canPlace(kind, x, z)) continue;
           if (!clearOfRoad(track, x, z, r)) continue;
           if (countdown.some(q => Math.hypot(x - q.x, z - q.z) < r + 7.2)) continue;
           if (placed.some(q => Math.hypot(x - q.x, z - q.z) < r + q.r + 0.6)) continue;
@@ -81,8 +64,8 @@ export function sceneryLayout(track) {
     place(after, s + 10, -side, 2.2);
   }
   // Low die-cut snacks tuck into the open verge pockets, sharing the same clearance and approach rules.
-  for (let i = 0; i < 48; i++) {
-    place(crumbs[i % crumbs.length], start + (i + 0.3) * track.L / 48, i % 2 ? -1 : 1, 1.3, 0.85 + (i % 4) * 0.1);
+  for (let i = 0; crumbs.length && i < crumbCount; i++) {
+    place(crumbs[i % crumbs.length], start + (i + 0.3) * track.L / crumbCount, i % 2 ? -1 : 1, 1.3, 0.85 + (i % 4) * 0.1);
   }
   return placed;
 }

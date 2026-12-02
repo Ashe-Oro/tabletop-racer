@@ -1,8 +1,20 @@
 # Tabletop Racer: papercraft edition
 
-A playable toy-car racer on a picnic table, built as a pop-up paper diorama in three.js. Every piece is printed
-cardstock. The 680-unit picnic circuit covers four times its original area, with the same narrow road and toy cars.
-Drive past a flat cottage, orchard or windmill and it springs upright. Each piece stays open until the next race.
+Race four folded-card cars through four pop-up circuits in three.js. Drive close to a piece to unfold it.
+The scenery stays upright for the rest of the race and folds flat when you restart.
+
+## Tracks
+
+| Circuit | Direct link | Along the route |
+|---|---|---|
+| Picnic Circuit | [Play Picnic](/papercraft/?track=picnic) | The original picnic table, with gingham, a sandwich plate, cottages and windmills. |
+| Downhill Mountain | [Play Downhill Mountain](/papercraft/?track=mountain) | Descending switchbacks between snow-roofed chalets, cable cars and alpine ridges. |
+| Beach | [Play Beach](/papercraft/?track=beach) | Packed sand joins a timber boardwalk beside curling waves and striped parasols. |
+| Backyard BBQ | [Play Backyard BBQ](/papercraft/?track=bbq) | A toy-scale lap of the lawn and patio, past a kettle grill, lawn chairs and red party cups. |
+
+The homepage has an overview card for each course. In a race, use the **Track** selector on desktop or open
+the pause menu on a phone. Switching starts a fresh race on the chosen course. R and H restart the current
+course. A visit to `/papercraft/` or an unrecognised `?track=` value opens Picnic Circuit.
 
 ## Run
 
@@ -57,7 +69,7 @@ Add `?items=0` to race with a clear track and no items.
 ## Files
 
 - `index.html`: the page.
-- `src/main.js`: the paper spec (comment at the top), the printed ground (planks, gingham strip, road), prop
+- `src/main.js`: the world build, prop
   placement, kerbs, gantry, countdown cards, life (ants, butterflies, leaves, cloud shadows, confetti), pencil skid
   marks, the camera and the `window.__game` debug hook.
 - `src/track.js`: the circuit as a closed spline, resampled by arc length, with nearest-point and curvature queries.
@@ -67,8 +79,10 @@ Add `?items=0` to race with a clear track and no items.
 - `src/props.js`: the picnic pieces (crosses, folded prisms, flat stepped stacks) and their prints.
 - `src/hud.js`, `src/mobile.js`, `src/drive.js` and `src/ui.css` implement race timing slips, touch controls and results.
 - `src/items.js` and `src/item-art.js` implement item simulation and reusable folded models.
-- `src/scenery.js` places the picnic pieces outside the kerbs and remembers which ones the player has visited.
-- `src/garden.js` draws the paper garden and cottages. `src/picnic.js` builds the scenery and connects each piece to its hinges.
+- `src/tracks.js` selects the course and lens. The files in `src/tracks/` supply each route, palette, ground print and scenery layout.
+- `src/road-print.js` prints the road, grid and markings on each course's ground.
+- `src/scenery.js` lays out each piece beyond the kerbs and tracks first visits. `src/track-scenery.js` connects visits to the paper hinges.
+- `src/garden.js` and `src/picnic.js` build the original picnic pieces.
 - `src/harness.js`, `src/papercraft/lib/`: the papercraft harness and kit, adapted for the mobile pause gate and full-frame focus.
 - Screenshots and a gameplay clip are in PIPELINE.md / the PR description.
 

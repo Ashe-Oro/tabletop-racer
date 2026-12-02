@@ -3,7 +3,7 @@ import { TiltSensor } from '../../src/render/tilt-sensor';
 import { ITEMS } from './items.js';
 import './ui.css';
 
-export function createMobile(params, itemsEnabled, clearKeys, restart) {
+export function createMobile(params, itemsEnabled, clearKeys, restart, picker, trackName) {
   if (!touchEnabled(params.get('mobile'))) return null;
   document.body.classList.add('paper-mobile');
   document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1, viewport-fit=cover';
@@ -37,7 +37,9 @@ export function createMobile(params, itemsEnabled, clearKeys, restart) {
     get('output').textContent = message;
   }, debugTilt);
   const debug = debugTilt && root.appendChild(document.createElement('pre'));
-  const select = get('select');
+  const select = get('.menu select');
+  get('.start h1').textContent = trackName;
+  get('.menu h2').after(picker);
   for (const key of Object.keys(tiltLocks)) select.add(new Option(key[0].toUpperCase() + key.slice(1), key));
   try {
     const saved = localStorage.getItem('racer_tilt_sensitivity');
@@ -60,7 +62,8 @@ export function createMobile(params, itemsEnabled, clearKeys, restart) {
     get('.rotate').hidden = !portrait;
     get('.start').hidden = portrait || started;
     get('.menu').hidden = portrait || !menu;
-    get('.thumbs').hidden = get('.paper-pause').hidden = paused() || finished;
+    get('.thumbs').hidden = paused() || finished;
+    get('.paper-pause').hidden = paused();
     get('.again').hidden = paused() || !finished;
     root.classList.toggle('playing', !paused() && !finished);
   }

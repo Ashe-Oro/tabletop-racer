@@ -1,6 +1,8 @@
 /* Tabletop Racer, papercraft edition: the scene, the world build and the wiring.
  *
  * PAPER SPEC
+ * The original picnic spread is described below. Each additional circuit supplies its own
+ * spline, ground engraving, colours and folding scenery in tracks/.
  * BRIEF    a Micro Machines-style toy race on a wooden picnic table, summer afternoon in the open air; a gingham cloth
  *          strip, picnic scenery (ketchup, mustard, plate, red cups, bottle caps, napkins,
  *          fork, basket, sandwich, watermelon, ants). Reference sheets in reference/ give the four car designs and the
@@ -32,150 +34,59 @@
  * BANNED   gloss, grey shadows, flat vector fills, sticker halos, a visible table edge, neon colours.
  * QA       shots/: start grid, mid-race, drift, car close-up, wide overview, gameplay.mp4.
  */
-import * as THREE from 'three';
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, hinge } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { createHarness } from './harness.js';
-import { buildTrack, TRACK_HALF, WALL, START_DISTANCE, CLOTH } from './track.js';
-import { buildCar, DESIGNS, ORDER } from './cars.js';
+import { buildTrack, WALL, START_DISTANCE } from './track.js';
+import { buildCar, ORDER } from './cars.js';
 import { createGame, T_COUNT, T_GO, LAPS } from './game.js';
 import { createHUD } from './hud.js';
-import { createScenery } from './picnic.js';
+import { createScenery } from './track-scenery.js';
+import { selectPaperTrack, paperLens } from './tracks.js';
+import { printCircuit } from './road-print.js';
+import { trackPicker } from './track-picker.js';
 import { countdownPositions } from './scenery.js';
 import { createMobile } from './mobile.js';
 import { itemArt } from './item-art.js';
 import { ITEMS } from './items.js';
 import * as PR from './props.js';
 
-const C = PR.C;
 const params = new URLSearchParams(location.search);
+const definition = selectPaperTrack(params);
+const C = definition.palette;
+const picnic = definition.id === 'picnic';
+document.title = definition.name + ' · Papercraft Grand Prix';
 const itemsEnabled = params.get('items') !== '0';
 // Big print canvases (the ground sheet) draw thousands of small marks: keep them on the CPU raster path. Accelerated 2D
 // canvases are several times slower for this on software GL and many integrated GPUs (measured: 48 s vs 6 s build).
 { const gc = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, opts) { return type === '2d' && this.width * this.height > 2e6 ? gc.call(this, type, { willReadFrequently: true, ...(opts || {}) }) : gc.call(this, type, opts); }; }
-const track = buildTrack(0.5);
+const track = buildTrack(0.5, definition);
 const START = track.at(START_DISTANCE);
 
 const H = createHarness({
-  ground: C.wood, stock: '#f7efe0',
+  ground: C.ground, stock: picnic ? '#f7efe0' : '#f6f3e9',
   bounds: { x0: -240, x1: 240, z0: -240, z1: 156 },
   view: { pitch: 50, dist: 64, fov: 26, target: [START.x + 6, 1, START.z - 8] },
   roam: true, autoOpen: false, crossTurn: 26,
-  light: { leak: '#9a5a2c', shadowExtent: 64, distance: 215, fillIntensity: 0.68, skyIntensity: 0.36 },
-  lens: { maxBlur: 0, vignette: 0, chroma: 0, haze: '#d9c6a4', hazeStart: 60, hazeEnd: 170, hazeAmount: 0.25, aoTint: '#5a3214', greenDesat: 0.15, shadowTint: '#3a200c', exposure: 0.8, contrast: 1.24, saturation: 0.92, tint: [1.015, 0.99, 0.985] },
+  light: {
+    leak: C.shadow, shadowExtent: 64, distance: 215, fillIntensity: 0.68, skyIntensity: 0.36,
+    ...definition.light,
+  },
+  lens: paperLens(definition),
 });
 const { THREE: T3 } = H;
 // ---- the printed ground -------------------------------------------------------------------------------------------
-const clothEdge = (z, side) => (side < 0 ? CLOTH.x0 : CLOTH.x1) + Math.sin(z * 0.09 + side) * 0.5 + Math.sin(z * 0.23) * 0.2;
-H.printGround(({ g, ppu, X, Z, W, H: HH, rnd: r }) => {
-  const B = H.bounds;
-  const range = (lo, hi) => lo + r() * (hi - lo);
-  // planks: long boards along x, each with its own tone, grain flowing round knots, dark gaps and a pale bevel
-  const PW = 8.6;
-  for (let z = Math.floor(B.z0 / PW) * PW, row = 0; z < B.z1; z += PW, row++) {
-    const tone = P2.mix(C.wood, row % 3 === 0 ? C.woodPale : C.woodDark, 0.12 + r() * 0.16);
-    g.fillStyle = tone; g.fillRect(0, Z(z), W, PW * ppu);
-    // joints
-    const joints = []; for (let x = B.x0 + range(10, 60); x < B.x1; x += range(55, 90)) joints.push(x);
-    const knots = []; for (let k = 0; k < 4; k++) knots.push([B.x0 + r() * (B.x1 - B.x0), z + 1.5 + r() * (PW - 3), 0.5 + r() * 0.6]);
-    for (const [kx, kz, kr] of knots) {
-      for (let q = 4; q >= 1; q--) { g.fillStyle = P2.rgba(C.woodDark, 0.12 + q * 0.03); g.beginPath(); g.ellipse(X(kx), Z(kz), kr * q * 0.55 * ppu * 2.2, kr * q * 0.55 * ppu, 0, 0, 7); g.fill(); }
-      g.fillStyle = P2.rgba('#7a5232', 0.55); g.beginPath(); g.ellipse(X(kx), Z(kz), kr * 0.9 * ppu, kr * 0.45 * ppu, 0, 0, 7); g.fill();
-    }
-    for (let k = 0; k < 15; k++) {
-      const z0 = z + 0.3 + (PW - 0.6) * (k + r() * 0.6) / 15, amp = 0.08 + r() * 0.18, f = 0.03 + r() * 0.05, ph = r() * 6;
-      g.strokeStyle = P2.rgba(k % 3 ? C.woodDark : '#a77a4a', 0.22 + r() * 0.2); g.lineWidth = (0.05 + r() * 0.08) * ppu;
-      g.beginPath();
-      for (let x = B.x0; x <= B.x1; x += 1.2) {
-        let dz = Math.sin(x * f + ph) * amp;
-        for (const [kx, kz, kr] of knots) { const dx = (x - kx) / (kr * 6), dd = z0 - kz; if (Math.abs(dx) < 1 && Math.abs(dd) < kr * 3) dz += Math.sign(dd || 1) * (1 - dx * dx) * kr * 1.4 * Math.exp(-Math.abs(dd) / (kr * 2)); }
-        x === B.x0 ? g.moveTo(X(x), Z(z0 + dz)) : g.lineTo(X(x), Z(z0 + dz));
-      }
-      g.stroke();
-    }
-    for (const jx of joints) { g.fillStyle = P2.rgba(C.woodGap, 0.75); g.fillRect(X(jx), Z(z), 0.22 * ppu, PW * ppu); g.fillStyle = P2.rgba(C.woodPale, 0.5); g.fillRect(X(jx + 0.22), Z(z), 0.12 * ppu, PW * ppu);
-      g.fillStyle = P2.rgba('#5a3a22', 0.7); for (const dz of [1.4, PW - 1.4]) { g.beginPath(); g.arc(X(jx + 0.9), Z(z + dz), 0.16 * ppu, 0, 7); g.fill(); g.beginPath(); g.arc(X(jx - 0.7), Z(z + dz), 0.16 * ppu, 0, 7); g.fill(); } }
-    // the gap to the next board: dark, with a pale bevel on the lit lower lip
-    g.fillStyle = P2.rgba(C.woodGap, 0.85); g.fillRect(0, Z(z + PW - 0.32), W, 0.32 * ppu);
-    g.fillStyle = P2.rgba('#4a2e1a', 0.25); g.fillRect(0, Z(z + PW - 0.6), W, 0.28 * ppu);
-    g.fillStyle = P2.rgba(C.woodPale, 0.55); g.fillRect(0, Z(z + PW), W, 0.14 * ppu);
-  }
-  // cup-ring stains and crumbs (sparse, clustered)
-  for (const [x, z, rr] of [[-40, 40, 2.6], [60, -12, 2.4], [-132, 60, 2.6], [-16, -96, 2.5], [104, 68, 2.4], [-92, -92, 2.6]]) {
-    g.strokeStyle = P2.rgba('#8a4a2a', 0.18); g.lineWidth = 0.28 * ppu; g.beginPath(); g.arc(X(x), Z(z), rr * ppu, 0.3, 5.9); g.stroke();
-    g.strokeStyle = P2.rgba('#8a4a2a', 0.1); g.lineWidth = 0.12 * ppu; g.beginPath(); g.arc(X(x + 0.3), Z(z + 0.2), (rr - 0.25) * ppu, 1.5, 7.2); g.stroke();
-  }
-  // the gingham cloth strip: cream ground, red bands both ways (darker where they cross), a woven hatch, folds,
-  // stitched hems, a soft shadow where it lies on the wood
-  const clothPoly = (inset = 0) => { const L = [], Rr = []; for (let z = B.z0; z <= B.z1; z += 1) { L.push([clothEdge(z, -1) + inset, z]); Rr.push([clothEdge(z, 1) - inset, z]); } return [...L, ...Rr.reverse()]; };
-  const path = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.closePath(); };
-  for (const [o, a] of [[0.55, 0.08], [0.38, 0.12], [0.2, 0.16]]) { g.save(); g.fillStyle = `rgba(70,38,16,${a})`; g.translate(o * ppu, o * 0.7 * ppu); path(clothPoly()); g.fill(); g.restore(); }
-  path(clothPoly()); g.fillStyle = C.cloth; g.fill();
-  g.save(); path(clothPoly()); g.clip();
-  const SQ = 3.3;
-  g.fillStyle = P2.rgba(C.check, 0.58);
-  for (let x = CLOTH.x0 - SQ; x < CLOTH.x1 + SQ; x += SQ * 2) g.fillRect(X(x), 0, SQ * ppu, HH);
-  for (let z = Math.floor(B.z0 / SQ) * SQ; z < B.z1; z += SQ * 2) g.fillRect(X(CLOTH.x0 - 2), Z(z), (CLOTH.x1 - CLOTH.x0 + 4) * ppu, SQ * ppu);
-  g.strokeStyle = 'rgba(255,250,240,0.13)'; g.lineWidth = 0.05 * ppu;
-  for (let z = B.z0; z < B.z1; z += 0.22) { g.beginPath(); g.moveTo(X(CLOTH.x0 - 2), Z(z)); g.lineTo(X(CLOTH.x1 + 2), Z(z)); g.stroke(); }
-  g.strokeStyle = 'rgba(120,30,20,0.07)';
-  for (let x = CLOTH.x0 - 2; x < CLOTH.x1 + 2; x += 0.22) { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), HH); g.stroke(); }
-  for (let k = 0; k < 9; k++) { const z0 = B.z0 + r() * (B.z1 - B.z0), w = 2 + r() * 3; const gr = g.createLinearGradient(0, Z(z0 - w), 0, Z(z0 + w)); gr.addColorStop(0, 'rgba(90,40,20,0)'); gr.addColorStop(0.5, 'rgba(90,40,20,0.09)'); gr.addColorStop(1, 'rgba(90,40,20,0)'); g.fillStyle = gr; g.fillRect(X(CLOTH.x0 - 2), Z(z0 - w), (CLOTH.x1 - CLOTH.x0 + 4) * ppu, 2 * w * ppu); }
-  g.restore();
-  for (const side of [-1, 1]) {   // hem fold + stitches
-    const pts = []; for (let z = B.z0; z <= B.z1; z += 1) pts.push([clothEdge(z, side) - side * 0.9, z]);
-    g.strokeStyle = 'rgba(110,40,24,0.25)'; g.lineWidth = 0.1 * ppu; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x - side * 0.25), Z(z)) : g.moveTo(X(x - side * 0.25), Z(z)))); g.stroke();
-    g.setLineDash([0.55 * ppu, 0.45 * ppu]); g.strokeStyle = 'rgba(250,240,220,0.95)'; g.lineWidth = 0.14 * ppu; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke(); g.setLineDash([]);
-  }
-  // the road: a torn strip of warm grey card laid round the circuit, with a pale fibrous fringe and a soft shadow
-  const ring = (side, extra, jit) => { const out = []; for (let i = 0; i < track.N; i += 2) { const j = jit ? (r() - 0.5) * 0.14 + Math.sin(i * 0.37) * 0.06 : 0, w = TRACK_HALF + extra + j; out.push([track.x[i] + track.nx(i) * side * w, track.z[i] + track.nz(i) * side * w]); } return out; };
-  const ringPath = (a, b) => { g.beginPath(); a.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.closePath(); b.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.closePath(); };
-  const outer = ring(1, 0.55, true), inner = ring(-1, 0.55, true);
-  for (const [o, a] of [[0.6, 0.08], [0.4, 0.12], [0.22, 0.16]]) { g.save(); g.translate(o * ppu, o * 0.7 * ppu); ringPath(outer, inner); g.fillStyle = `rgba(60,32,14,${a})`; g.fill('evenodd'); g.restore(); }
-  ringPath(outer, inner); g.fillStyle = C.road; g.fill('evenodd');
-  g.save(); ringPath(outer, inner); g.clip('evenodd');
-  // mottle + grit + worn lanes
-  for (let k = 0; k < 1800; k++) { const i = Math.floor(r() * track.N), l = (r() - 0.5) * 2 * TRACK_HALF, x = track.x[i] + track.nx(i) * l, z = track.z[i] + track.nz(i) * l; g.fillStyle = P2.rgba(r() < 0.5 ? C.roadDark : '#a8a296', 0.12); g.beginPath(); g.arc(X(x), Z(z), (0.6 + r() * 1.8) * ppu, 0, 7); g.fill(); }
-  for (let k = 0; k < 10400; k++) { const i = Math.floor(r() * track.N), l = (r() - 0.5) * 2 * TRACK_HALF, x = track.x[i] + track.nx(i) * l, z = track.z[i] + track.nz(i) * l; g.fillStyle = r() < 0.6 ? P2.rgba('#5f5a52', 0.5) : P2.rgba('#d8d0c0', 0.55); g.beginPath(); g.arc(X(x), Z(z), (0.05 + r() * 0.06) * ppu, 0, 7); g.fill(); }
-  for (const lane of [-2.4, 2.4]) { g.strokeStyle = P2.rgba(C.roadDark, 0.18); g.lineWidth = 1.6 * ppu; g.beginPath(); for (let i = 0; i <= track.N; i += 3) { const ii = i % track.N, x = track.x[ii] + track.nx(ii) * lane, z = track.z[ii] + track.nz(ii) * lane; i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)); } g.stroke(); }
-  g.restore();
-  g.strokeStyle = 'rgba(248,240,222,0.75)'; g.lineWidth = 0.16 * ppu; ringPath(outer, inner); g.stroke();
-  // rumble strips where the road bends: red and cream blocks along both edges
-  const iS = Math.round(START_DISTANCE / track.ds);
-  for (let i = 0; i < track.N; i += 3) {
-    if (Math.abs(track.curv[i]) < 0.014) continue;
-    const blk = Math.floor(i / 3) % 2;
-    for (const side of [-1, 1]) {
-      const a = TRACK_HALF - 0.95, b = TRACK_HALF - 0.05, i2 = (i + 3) % track.N;
-      const q = [[i, a], [i, b], [i2, b], [i2, a]].map(([ii, w]) => [track.x[ii] + track.nx(ii) * side * w, track.z[ii] + track.nz(ii) * side * w]);
-      path(q); g.fillStyle = blk ? P2.rgba('#c43c30', 0.92) : P2.rgba('#f1e5cb', 0.95); g.fill();
-    }
-  }
-  // dashed centre line (not on the start line), chevrons before the sharpest bends
-  g.strokeStyle = P2.rgba(C.roadLine, 0.85); g.lineWidth = 0.32 * ppu; g.lineCap = 'round';
-  for (let i = 0; i < track.N; i += 10) { if (Math.abs(((i - iS) % track.N + track.N) % track.N) < 12) continue; const i2 = (i + 5) % track.N; g.beginPath(); g.moveTo(X(track.x[i]), Z(track.z[i])); g.lineTo(X(track.x[i2]), Z(track.z[i2])); g.stroke(); }
-  // the checker start line and the grid boxes
-  for (let row = 0; row < 2; row++) for (let k = 0; k < 12; k++) {
-    const w0 = -TRACK_HALF + k * (2 * TRACK_HALF / 12), w1 = w0 + 2 * TRACK_HALF / 12, s0 = iS + row * 2, s1 = s0 + 2;
-    const q = [[s0, w0], [s0, w1], [s1, w1], [s1, w0]].map(([ii, w]) => [track.x[ii % track.N] + track.nx(ii % track.N) * w, track.z[ii % track.N] + track.nz(ii % track.N) * w]);
-    path(q); g.fillStyle = (k + row) % 2 ? C.cream : '#2f2622'; g.fill();
-  }
-  g.strokeStyle = P2.rgba(C.roadLine, 0.85); g.lineWidth = 0.22 * ppu;
-  for (let slot = 0; slot < 4; slot++) {
-    const s = iS - Math.round((7 + slot * 5) / track.ds) - 5, side = slot % 2 ? 2.4 : -2.4;
-    const pt = (ds, dl) => { const ii = (s + ds + track.N) % track.N; return [X(track.x[ii] + track.nx(ii) * (side + dl)), Z(track.z[ii] + track.nz(ii) * (side + dl))]; };
-    g.beginPath(); g.moveTo(...pt(0, -1.3)); g.lineTo(...pt(10, -1.3)); g.lineTo(...pt(10, 1.3)); g.lineTo(...pt(0, 1.3)); g.stroke();
-  }
-  // a fallen leaf or two and crumbs on the wood
-  for (const [x, z, a, col] of [[-140, -60, 0.6, '#8aa53f'], [128, -80, 2.2, '#d9a23a'], [-28, 92, 1.2, '#9db04a'], [92, 92, 4.0, '#c98a32'], [-128, 88, 3.1, '#8aa53f']]) {
-    g.save(); g.translate(X(x), Z(z)); g.rotate(a); g.fillStyle = col; P2.fillLeaf(g, 0, 0, 3.2 * ppu, 0, 0.36); g.strokeStyle = P2.rgba('#4a3a18', 0.5); g.lineWidth = 0.1 * ppu; g.beginPath(); g.moveTo(-1.6 * ppu, 0); g.lineTo(1.6 * ppu, 0); g.stroke(); g.restore();
-  }
-  for (let k = 0; k < 560; k++) { const x = B.x0 + r() * (B.x1 - B.x0), z = B.z0 + r() * (B.z1 - B.z0); if (track.distTo(x, z) < TRACK_HALF + 1) continue; const cl = r() < 0.5; g.fillStyle = cl ? P2.rgba('#e6c48a', 0.9) : P2.rgba('#b7834a', 0.8); g.beginPath(); g.ellipse(X(x), Z(z), (0.12 + r() * 0.2) * ppu, (0.1 + r() * 0.12) * ppu, r() * 3, 0, 7); g.fill(); }
-}, { detailArea: { x0: -150, x1: 150, z0: -104, z1: 92 } });
+const detail = picnic ? { x0: -150, x1: 150, z0: -104, z1: 92 } : {
+  x0: Math.floor(Math.min(...track.x)) - 26, x1: Math.ceil(Math.max(...track.x)) + 26,
+  z0: Math.floor(Math.min(...track.z)) - 26, z1: Math.ceil(Math.max(...track.z)) + 26,
+};
+H.printGround(tools => printCircuit(tools, H.bounds, track, definition), { detailArea: detail });
 
-const mobile = createMobile(params, itemsEnabled, () => game.state.keys.clear(), restartRace);
+const picker = trackPicker(definition);
+const mobile = createMobile(params, itemsEnabled, () => game.state.keys.clear(), restartRace, picker, definition.name);
+if (!mobile) document.querySelector('.skins').after(picker);
 const game = createGame(track, {
   itemsEnabled, mobile: mobile?.input,
   onEffect: (kind, p) => burst.spawn([p.x, 1.2, p.z], {
@@ -183,13 +94,13 @@ const game = createGame(track, {
   }),
   onBump: (c, s, x, z) => { burst.spawn([x, 0.8, z], { count: Math.min(14, 4 + Math.round(s)), speed: [0.6, 1.4], scale: 0.9 }); H.recordFlap({ size: Math.min(0.7, 0.15 + s * 0.03), up: false, pan: 0, distance: Math.hypot(x - game.state.player.x, z - game.state.player.z) * 0.3 }); },
 });
-const scenery = createScenery(H, track);
+const scenery = createScenery(H, track, definition);
 
 // ---- kerb tabs: a fence of small printed tabs lining both edges, alternating red and cream ---------------------------
 {
   const tab = [[-1.0, 0], [1.0, 0], [1.0, 0.75], [0.8, 1.05], [-0.8, 1.05], [-1.0, 0.75]];
   const tabPrint = (base, mark) => (P) => { P.gradient(P2.shade(base, 0.08), P2.shade(base, -0.1), 0.5); P.felt(0.4); P.layer((g) => { g.beginPath(); g.arc(0, 0.55, 0.26, 0, 7); g.fill(); }, mark, { lip: 0.5, shadow: 0.6 }); };
-  const mats = [H.printed(tab, tabPrint('#c8463a', C.cream), { cross: true }), H.printed(tab, tabPrint('#f0e4c9', '#c8463a'), { cross: true })];
+  const mats = [H.printed(tab, tabPrint(C.kerb, C.cream), { cross: true }), H.printed(tab, tabPrint(C.kerbLight ?? C.cream, C.kerb), { cross: true })];
   // Every tab has the same cut and lean. Stamp each ink colour in a single instanced mesh.
   const tabsPerSide = Math.ceil(track.L / 2.25);
   const groups = mats.map((materials, ink) => {
@@ -222,10 +133,18 @@ const scenery = createScenery(H, track);
     P.draw((g) => { g.strokeStyle = P2.rgba('#a47a46', 0.5); g.lineWidth = 0.06; for (const x0 of [-span - legW, span]) for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x0 + 0.2 + k * 0.22, 0); g.lineTo(x0 + 0.25 + k * 0.2, bot); g.stroke(); } });
     P.layer((g) => { g.beginPath(); g.roundRect(-span - legW + 0.2, bot + 0.2, 2 * (span + legW) - 0.4, top - bot - 0.4, 0.3); g.fill(); }, C.cream, { lip: 0.7, shadow: 0.9 });
     P.layer((g) => { const n = 26, w = (2 * (span + legW) - 0.4) / n; for (let k = 0; k < n; k++) for (let r = 0; r < 2; r++) if ((k + r) % 2 === 0) g.fillRect(-span - legW + 0.2 + k * w, bot + 0.2 + r * 0.35, w, 0.35); }, '#2f2622', { lip: 0.2, shadow: 0.4 });
-    P.layer((g) => { g.save(); g.translate(0, bot + 1.65); g.scale(1, -1); g.font = 'bold 1.25px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TABLETOP  GRAND  PRIX', 0, 0); g.restore(); }, '#c0392b', { lip: 0.5, shadow: 0.7 });
+    P.layer((g) => { g.save(); g.translate(0, bot + 1.65); g.scale(1, -1); g.font = 'bold 1.25px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(picnic ? 'TABLETOP  GRAND  PRIX' : definition.name.toUpperCase(), 0, 0); g.restore(); }, '#c0392b', { lip: 0.5, shadow: 0.7 });
   };
-  const gate = H.popup(pts, paint, { x: START.x, z: START.z, yaw: Math.atan2(-START.tx, -START.tz) });
-  H.cue(0.05, () => H.fold(gate));
+  const yaw = Math.atan2(-START.tx, -START.tz);
+  if (picnic) {
+    const gate = H.popup(pts, paint, { x: START.x, z: START.z, yaw });
+    H.cue(0.05, () => H.fold(gate));
+  } else {
+    const gate = makeCard(pts, { paint, ...H.cardOpts(START.x, START.z) });
+    gate.position.set(START.x, 0.03, START.z);
+    gate.rotation.y = yaw;
+    H.scene.add(gate);
+  }
 }
 
 // ---- countdown flash cards: their own hinges, raised by the race clock ---------------------------------------------
@@ -263,22 +182,22 @@ function skid(x, z, h) { _o.position.set(x, 0.04, z); _o.rotation.set(-Math.PI /
 
 // ---- life ----------------------------------------------------------------------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 7, wind: [0.9, 0.4], box: { w: 40, d: 34, h: 9 } });
-life.fallers({ count: 10, cut: 'leaf', colors: ['#8aa53f', '#a9b54d', '#d9a23a'], size: [0.38, 0.55], fall: [0.5, 0.8], land: 10 });
-const picnic = scenery.snapshot();
-const fruit = picnic.filter(p => p.kind === 'melon').map(p => [p.x, p.z]);
-life.flyers({ count: 5, colors: ['#f2e6cc', '#e8b84a', '#d97a4a'], size: 0.42, roam: 3.2, height: [0.9, 2.0], anchors: fruit });
+if (picnic) life.fallers({ count: 10, cut: 'leaf', colors: ['#8aa53f', '#a9b54d', '#d9a23a'], size: [0.38, 0.55], fall: [0.5, 0.8], land: 10 });
+const pieces = scenery.snapshot();
+const fruit = pieces.filter(p => p.kind === 'melon').map(p => [p.x, p.z]);
+if (fruit.length) life.flyers({ count: 5, colors: ['#f2e6cc', '#e8b84a', '#d97a4a'], size: 0.42, roam: 3.2, height: [0.9, 2.0], anchors: fruit });
 life.cloudShadows({ count: 3, size: [16, 26], alpha: 0.1, speed: 0.4, color: '#2a1a10' });
 const burst = life.bursts({ capacity: 96, colors: ['#f2e6cc', '#c8463a', '#e3b12f', '#f7efe0'], size: [0.08, 0.14] });
 
 // ants: little flat cut-outs marching round a loop between a sandwich plate
 const ants = [];
-{
+if (picnic) {
   const antPts = [[0, 0.62], [0.16, 0.46], [0.12, 0.3], [0.2, 0.12], [0.12, -0.1], [0.2, -0.4], [0, -0.62], [-0.2, -0.4], [-0.12, -0.1], [-0.2, 0.12], [-0.12, 0.3], [-0.16, 0.46]];
   const legs = [[0.5, 0.25], [0.55, -0.05], [0.5, -0.3]];
   const antDraw = P2.fromDrawing((g) => { g.translate(0, 0.72); P2.draw2.ell(g, 0, 0.4, 0.14, 0.15); P2.draw2.ell(g, 0, 0.1, 0.12, 0.16); P2.draw2.ell(g, 0, -0.32, 0.2, 0.28); g.lineWidth = 0.08; for (const [lx, ly] of legs) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, 0.1); g.lineTo(s * lx, ly); g.strokeStyle = '#000'; g.stroke(); } }, { w: 1.4, h: 1.5, name: 'ant' });
   void antPts;
   const ant = makeCard(antDraw, { paint: (P) => { P.fill('#3a2418'); P.felt(0.3); }, paper: H.paper, thickness: 0.05, edgeWidth: 0.03, pxPerUnit: 48, seed: 990, back: false, folds: [], contact: null });
-  const { x: ax, z: az } = picnic.find(p => p.kind === 'plate');
+  const { x: ax, z: az } = pieces.find(p => p.kind === 'plate');
   for (let i = 0; i < 18; i++) {
     const m = new T3.Mesh(ant.geometry, ant.material); m.castShadow = true; m.scale.setScalar(0.75);
     const holder = new T3.Group(); holder.add(m); m.rotation.x = -Math.PI / 2; m.position.y = 0.06;
@@ -296,7 +215,12 @@ function updateAnts(t) {
 
 // ---- the camera: an opening overview of the whole table, then a chase lens on the player --------------------------
 const WIDE = { t: new T3.Vector3(-6, 0, 0), dist: 422, pitch: 56 };
-const CHASE = { dist: 66, pitch: 50 }, FINISH = { dist: 110, pitch: 54 };
+if (!picnic) {
+  WIDE.t.set((detail.x0 + detail.x1) / 2, 0, (detail.z0 + detail.z1) / 2 + 5);
+  WIDE.dist = Math.max((detail.x1 - detail.x0) * 1.5, (detail.z1 - detail.z0) * 2.1);
+}
+const CHASE = picnic ? { dist: 66, pitch: 50 } : { dist: 81, pitch: 40 };
+const FINISH = { dist: 110, pitch: 54 };
 // Leave the gate to the left of the results sheet while the other cars finish.
 const finishTarget = new T3.Vector3(START.x + 21, 1, START.z + 2);
 const camT = new T3.Vector3(), camGoal = new T3.Vector3(), focus = new T3.Vector3();
@@ -361,9 +285,10 @@ function selectCar(k) {
 }
 
 // ---- the step: race, visuals, countdown -----------------------------------------------------------------------------
+let leftGrid = false;
 let shown = [false, false, false, false], folded = false;
 H.onRestart(() => {
-  scenery.reset(); lookAt = null;
+  scenery.reset(); lookAt = null; leftGrid = false;
   mobile?.reset(); game.reset(); skidI = 0; skids.count = 0; camInit = false; finK = 0; shown = [false, false, false, false]; folded = false;
   for (const h of countCards) h.reset(0);
   life.reset(H.target);
@@ -372,7 +297,14 @@ const lastSkid = new Map();
 H.onStep((t, dt) => {
   if (mobile?.input.takeItem()) usePlayerItem();
   game.step(dt);
-  if (game.state.phase === 'race') scenery.update(game.state.player.x, game.state.player.z);
+  if (game.state.phase === 'race') {
+    const player = game.state.player;
+    if (!leftGrid) {
+      const grid = game.gridPose(player.slot);
+      leftGrid = Math.hypot(player.x - grid.x, player.z - grid.z) > 2;
+    }
+    if (leftGrid) scenery.update(player.x, player.z);
+  }
   mobile?.draw(game.state);
   drawItems?.(t);
   // countdown cards flap up one by one, then fold away
@@ -435,5 +367,5 @@ window.__game = {
   look(x, z, dist = 20, y = 1) { lookAt = { t: new T3.Vector3(x, y, z), dist }; },
   lookOff() { lookAt = null; },
   popups: () => scenery.snapshot(),
-  track: { L: track.L, N: track.N, atFraction: f => track.at(START_DISTANCE + f * track.L) }, LAPS, T_GO,
+  track: { id: definition.id, L: track.L, N: track.N, atFraction: f => track.at(START_DISTANCE + f * track.L) }, LAPS, T_GO,
 };
